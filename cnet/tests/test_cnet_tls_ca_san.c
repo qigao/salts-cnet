@@ -286,6 +286,7 @@ typedef struct tls_case_options {
   bool stream_transfer;
   bool pool_reuse;
   bool stop_with_idle_peer;
+  uint32_t idle_peer_read_timeout_ms;
   cnet_tls_protocol_version client_minimum, client_maximum;
   cnet_tls_protocol_version server_minimum, server_maximum;
   const char *expected_version;
@@ -416,7 +417,8 @@ static int run_case(const tls_case_options *options) {
   server_probe.client = &server;
   client_probe.pool_reuse = options->pool_reuse;
   server_probe.pool_reuse = options->pool_reuse;
-  if (options->stop_with_idle_peer) client_cfg.read_timeout_ms = 0u;
+  if (options->stop_with_idle_peer)
+    client_cfg.read_timeout_ms = options->idle_peer_read_timeout_ms;
   if (options->stream_transfer) {
     client_cfg.max_send_bytes = TLS_STREAM_BULK_BYTES;
     client_probe.stream_transfer = true;
@@ -2039,6 +2041,7 @@ struct tls_bench_fixture {
   mem_buffer_t *source;
   size_t window, offered, completed, received, receive_offset, target, calls;
   size_t receive_credits;
+  uint32_t read_timeout_ms; /* Zero for benchmarks, explicit for shutdown tests. */
   uint64_t starts[TLS_BENCH_WRITES], latency[TLS_BENCH_WRITES];
 };
 typedef struct tls_bench_result {
@@ -2268,7 +2271,8 @@ static int tls_bench_setup(tls_bench_fixture *f, bool callback, size_t window, u
   cfg.completion_batch_capacity = 4u;
   cfg.max_send_bytes = f->mixed && !f->mixed->bulk ? 1u : TLS_BENCH_BYTES;
   cfg.receive_buffer_bytes = TLS_BENCH_BYTES;
-  cfg.read_timeout_ms = cfg.write_timeout_ms = 0u;
+  cfg.read_timeout_ms = f->read_timeout_ms;
+  cfg.write_timeout_ms = 0u;
   cfg.send_limits.operations = window;
   const native_io_backend_config backend_cfg = {cfg.backend, 2u, 8u, 4u};
   const cnet_listener_config listener_cfg = {cfg.backend, "127.0.0.1", 0u, 2u};
@@ -2418,7 +2422,7 @@ static bool tls_bench_dispose(tls_bench_fixture *f) {
   return false; /* Retain live callback/native storage. */
 }
 
-static int tls_external_idle_peer_close(void) {
+static int tls_external_idle_peer_close(uint32_t read_timeout_ms, bool final_send) {
   const char *label = "external TLS close with idle peer";
   tls_bench_fixture *f = calloc(1u, sizeof(*f));
   uint64_t handshake_ns = 0u;
@@ -2426,9 +2430,20 @@ static int tls_external_idle_peer_close(void) {
   int result = 0;
   if (f == NULL) return SALTS_ENOMEM;
   tls_bench_end *end = &f->ends[0];
+  f->read_timeout_ms = read_timeout_ms;
   REQUIRE(tls_bench_setup(f, false, 1u, &handshake_ns) == SALTS_OK);
-  REQUIRE(cnet_close(&end->client, end->state.connection) == SALTS_OK);
-  const uint64_t deadline = monotonic_ms() + 1500u;
+  if (final_send) {
+    /* One accepted final write; keep the peer owner idle after admission. */
+    mem_set_used(f->source, 1u);
+    f->offered = 1u;
+    f->starts[0] = hrtime();
+    REQUIRE(cnet_send_buffer_and_close(&end->client, end->state.connection,
+                                      f->source) == SALTS_OK);
+  } else {
+    REQUIRE(cnet_close(&end->client, end->state.connection) == SALTS_OK);
+  }
+  const uint64_t started = monotonic_ms();
+  const uint64_t deadline = started + 1500u;
   while (end->state.terminal_count == 0u && monotonic_ms() < deadline) {
     REQUIRE(tls_bench_progress_end(end) == SALTS_OK);
     sleep_ms(1u);
@@ -2436,6 +2451,8 @@ static int tls_external_idle_peer_close(void) {
   REQUIRE(end->state.terminal_count == 1u && end->state.failed == 1u);
   REQUIRE(end->state.last_error_status == SALTS_ETIMEDOUT);
   REQUIRE(strcmp(end->state.failure_stage, "shutdown") == 0);
+  REQUIRE(monotonic_ms() - started >= 400u);
+  REQUIRE(end->state.sent_count == (final_send ? 1u : 0u));
   REQUIRE(f->ends[1].state.terminal_count == 0u);
   REQUIRE(cnet_client_stop_external(&end->client) == SALTS_OK);
   REQUIRE(native_io_backend_get_stats(&end->backend, &stats));
@@ -2645,8 +2662,22 @@ spec("CNet real TLS CA SAN mTLS Go peer interoperability") {
           .stop_with_idle_peer = true};
       check_equal(run_case(&options), 0);
     }
-    it("retires external TLS shutdown requests when the peer stays idle") {
-      check_equal(tls_external_idle_peer_close(), 0);
+    it("stops standalone TLS with a nonzero application read deadline") {
+      const tls_case_options options = {
+          .label = "standalone TLS stop with four-second read deadline",
+          .ca_file = CORE_TLS_TEST_P384_CA,
+          .verified_hostname = "localhost",
+          .expect_success = true,
+          .stop_with_idle_peer = true,
+          .idle_peer_read_timeout_ms = 4000u};
+      check_equal(run_case(&options), 0);
+    }
+    it("retires external TLS shutdown requests independently of application reads") {
+      const uint32_t timeouts[] = {0u, 200u, 300000u};
+      for (size_t i = 0u; i < sizeof(timeouts) / sizeof(timeouts[0]); ++i) {
+        check_equal(tls_external_idle_peer_close(timeouts[i], false), 0);
+        check_equal(tls_external_idle_peer_close(timeouts[i], true), 0);
+      }
     }
     it("retains TLS small and bulk writes through FIFO terminals and final close") {
       const tls_case_options stream = {

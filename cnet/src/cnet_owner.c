@@ -258,8 +258,12 @@ static uint32_t cnet_owner_request_timeout(const cnet_owner_session *session,
                                            cnet_owner_request_role role) {
   if (role == CNET_OWNER_REQUEST_RECEIVE) return session->peer.read_timeout_ms;
   if (role == CNET_OWNER_REQUEST_SEND) return session->peer.write_timeout_ms;
-  if (role == CNET_OWNER_REQUEST_TLS_READ)
+  if (role == CNET_OWNER_REQUEST_TLS_READ) {
+    /* Shutdown-only receives share the immutable session deadline rather
+     * than inheriting or rearming an application receive deadline. */
+    if (session->close_requested && session->tls_shutdown_wait_peer) return 0u;
     return cnet_tls_state_handshake_complete(&session->tls) ? session->peer.read_timeout_ms : 0u;
+  }
   if (role == CNET_OWNER_REQUEST_TLS_WRITE)
     return cnet_tls_state_handshake_complete(&session->tls) ? session->peer.write_timeout_ms : 0u;
   return 0u;
@@ -1823,10 +1827,10 @@ static int cnet_owner_tls_pump_impl(cnet_owner_impl *impl, cnet_owner_session *s
          * the peer still owes its own authenticated alert. Windows may emit
          * RST if closesocket races unread close_notify, causing Python
          * SSLSocket.unwrap() to fail even though our event said CLOSED.
-         * With application read deadlines disabled, bound the entire wait
-         * with one session deadline. Partial peer input cannot extend it. */
-        if (session->peer.read_timeout_ms == 0u &&
-            session->session_deadline == 0u) {
+         * Bound the entire reciprocal-alert wait with one session deadline,
+         * independent of application read timeout. Partial peer input cannot
+         * extend it, and a short application timeout cannot preempt it. */
+        if (session->session_deadline == 0u) {
           status = deadline_queue_schedule(
               &impl->deadlines,
               cnet_owner_deadline_after(impl, CNET_OWNER_TLS_CLOSE_NOTIFY_TIMEOUT_MS),
