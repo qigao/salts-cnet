@@ -24,6 +24,7 @@ typedef struct cnet_command_entry {
   size_t argument;
   uint32_t generation;
   cnet_command_entry_state state;
+  size_t next, previous; /* One-based FIFO links; zero is empty. */
   size_t copied_payload_bytes;
   mem_buffer_t *payload;
 } cnet_command_entry;
@@ -31,14 +32,13 @@ typedef struct cnet_command_entry {
 typedef struct cnet_command_queue_impl {
   cnet_command_entry *entries;
   uint32_t *free_slots;
-  uint32_t *queued_slots;
   mem_pool_t payload_pool;
-  size_t capacity;
-  size_t mask;
+  size_t capacity; /* Ordinary plus dedicated CLOSE slots. */
+  size_t ordinary_capacity;
   size_t max_payload_bytes;
   size_t payload_capacity_bytes;
   size_t free_count;
-  size_t queued_head;
+  size_t queued_head, queued_tail;
   size_t queued_count;
   size_t live_commands;
   size_t peak_commands;
@@ -127,7 +127,9 @@ int cnet_command_queue_init(cnet_command_queue *queue, const cnet_command_queue_
   if (queue->impl != NULL) return SALTS_EALREADY;
   if (config == NULL || !cnet_is_power_of_two(config->capacity) || config->max_payload_bytes == 0u)
     return SALTS_EINVAL;
-  if (config->capacity > UINT32_MAX) return SALTS_ERANGE;
+  if (!config->close_capacity) return SALTS_EINVAL;
+  if (config->capacity > UINT32_MAX ||
+      config->close_capacity > UINT32_MAX - config->capacity) return SALTS_ERANGE;
   capacity = (size_t)config->capacity;
   if (config->payload_capacity_bytes == 0u && capacity > SIZE_MAX / config->max_payload_bytes)
     return SALTS_ERANGE;
@@ -135,24 +137,23 @@ int cnet_command_queue_init(cnet_command_queue *queue, const cnet_command_queue_
                                ? config->payload_capacity_bytes
                                : capacity * config->max_payload_bytes;
   if (payload_capacity_bytes < config->max_payload_bytes) return SALTS_EINVAL;
-  if (capacity > SIZE_MAX / sizeof(cnet_command_entry) || capacity > SIZE_MAX / sizeof(uint32_t))
+  const size_t total = capacity + config->close_capacity;
+  if (total > SIZE_MAX / sizeof(cnet_command_entry) || capacity > SIZE_MAX / sizeof(uint32_t))
     return SALTS_ERANGE;
 
   impl = (cnet_command_queue_impl *)cnet_storage_alloc(&config->storage, 1u, sizeof(*impl));
   if (impl == NULL) return SALTS_ENOMEM;
-  impl->entries = (cnet_command_entry *)cnet_storage_alloc(&config->storage, capacity, sizeof(*impl->entries));
+  impl->entries = (cnet_command_entry *)cnet_storage_alloc(&config->storage, total, sizeof(*impl->entries));
   impl->free_slots = (uint32_t *)cnet_storage_alloc(&config->storage, capacity, sizeof(*impl->free_slots));
-  impl->queued_slots = (uint32_t *)cnet_storage_alloc(&config->storage, capacity, sizeof(*impl->queued_slots));
-  if (impl->entries == NULL || impl->free_slots == NULL || impl->queued_slots == NULL ||
+  if (impl->entries == NULL || impl->free_slots == NULL ||
       mem_init(&impl->payload_pool, 0u) != 0) {
-    cnet_storage_free(impl->queued_slots);
     cnet_storage_free(impl->free_slots);
     cnet_storage_free(impl->entries);
     cnet_storage_free(impl);
     return SALTS_ENOMEM;
   }
-  impl->capacity = capacity;
-  impl->mask = capacity - 1u;
+  impl->capacity = total;
+  impl->ordinary_capacity = capacity;
   impl->max_payload_bytes = config->max_payload_bytes;
   impl->payload_capacity_bytes = payload_capacity_bytes;
   impl->free_count = capacity;
@@ -169,7 +170,6 @@ int cnet_command_queue_publish(cnet_command_queue *queue, const cnet_command *co
   mem_buffer_t *payload = NULL;
   const size_t copied_bytes = command != NULL ? command->size : 0u;
   size_t slot;
-  size_t queue_tail;
 #if defined(CNET_INTERNAL_PROFILING)
   uint64_t publish_started;
   uint64_t payload_publish_started = 0u;
@@ -185,9 +185,24 @@ int cnet_command_queue_publish(cnet_command_queue *queue, const cnet_command *co
     cnet_command_record_rejection(impl, command->size);
     return SALTS_ESHUTDOWN;
   }
-  if (impl->free_count == 0u) {
-    cnet_command_record_rejection(impl, command->size);
-    return SALTS_ENOBUFS;
+  const bool closing = command->kind == CNET_COMMAND_CLOSE;
+  if (closing) {
+    if (command->connection.slot > impl->capacity - impl->ordinary_capacity)
+      return SALTS_ENOENT;
+    slot = impl->ordinary_capacity + (size_t)command->connection.slot - 1u;
+    entry = cnet_command_entry_at(impl, slot);
+    if (entry->state != CNET_COMMAND_ENTRY_FREE) {
+      return entry->connection.generation == command->connection.generation
+          ? SALTS_EALREADY : SALTS_EPROTO;
+    }
+  } else {
+    if (!impl->free_count) {
+      cnet_command_record_rejection(impl, command->size);
+      return SALTS_ENOBUFS;
+    }
+    slot = impl->free_slots[impl->free_count - 1u];
+    entry = cnet_command_entry_at(impl, slot);
+    if (entry->state != CNET_COMMAND_ENTRY_FREE) return SALTS_EPROTO;
   }
   if (impl->queued_bytes > impl->payload_capacity_bytes ||
       copied_bytes > impl->payload_capacity_bytes - impl->queued_bytes) {
@@ -198,9 +213,6 @@ int cnet_command_queue_publish(cnet_command_queue *queue, const cnet_command *co
   publish_started = cnet_command_profile_start(impl);
   if (command->size != 0u) payload_publish_started = publish_started;
 #endif
-  slot = impl->free_slots[impl->free_count - 1u];
-  entry = cnet_command_entry_at(impl, slot);
-  if (entry->state != CNET_COMMAND_ENTRY_FREE) return SALTS_EPROTO;
   if (command->size != 0u) {
     payload = mem_get_buffer(&impl->payload_pool, command->size);
     if (payload == NULL) {
@@ -209,7 +221,7 @@ int cnet_command_queue_publish(cnet_command_queue *queue, const cnet_command *co
     }
   }
 
-  --impl->free_count;
+  if (!closing) --impl->free_count;
   entry->kind = command->kind;
   entry->connection = command->connection;
   entry->size = command->size;
@@ -230,8 +242,11 @@ int cnet_command_queue_publish(cnet_command_queue *queue, const cnet_command *co
 #endif
   if (entry->payload != NULL) mem_set_used(entry->payload, entry->size);
 
-  queue_tail = (impl->queued_head + impl->queued_count) & impl->mask;
-  impl->queued_slots[queue_tail] = (uint32_t)slot;
+  entry->previous = impl->queued_tail;
+  entry->next = 0u;
+  if (impl->queued_tail) impl->entries[impl->queued_tail - 1u].next = slot + 1u;
+  else impl->queued_head = slot + 1u;
+  impl->queued_tail = slot + 1u;
   ++impl->queued_count;
   ++impl->live_commands;
   impl->queued_bytes += copied_bytes;
@@ -247,6 +262,15 @@ int cnet_command_queue_publish(cnet_command_queue *queue, const cnet_command *co
   return SALTS_OK;
 }
 
+static void cnet_command_unlink(cnet_command_queue_impl *impl, cnet_command_entry *entry) {
+  if (entry->previous) impl->entries[entry->previous - 1u].next = entry->next;
+  else impl->queued_head = entry->next;
+  if (entry->next) impl->entries[entry->next - 1u].previous = entry->previous;
+  else impl->queued_tail = entry->previous;
+  entry->next = entry->previous = 0u;
+  --impl->queued_count;
+}
+
 int cnet_command_queue_take(cnet_command_queue *queue, cnet_command_view *out_view) {
   cnet_command_queue_impl *impl = cnet_command_impl(queue);
   cnet_command_entry *entry;
@@ -258,11 +282,10 @@ int cnet_command_queue_take(cnet_command_queue *queue, cnet_command_view *out_vi
   if (impl->queued_count == 0u)
     return impl->close_complete && impl->live_commands == 0u ? SALTS_EOF : SALTS_ETIMEDOUT;
 
-  slot = impl->queued_slots[impl->queued_head];
-  impl->queued_head = (impl->queued_head + 1u) & impl->mask;
-  --impl->queued_count;
+  slot = impl->queued_head - 1u;
   entry = cnet_command_entry_at(impl, slot);
   if (entry->state != CNET_COMMAND_ENTRY_QUEUED) return SALTS_EPROTO;
+  cnet_command_unlink(impl, entry);
   entry->state = CNET_COMMAND_ENTRY_BORROWED;
   out_view->kind = entry->kind;
   out_view->connection = entry->connection;
@@ -287,7 +310,7 @@ int cnet_command_queue_release(cnet_command_queue *queue, cnet_command_view *vie
   if (entry->state != CNET_COMMAND_ENTRY_BORROWED || entry->generation != generation)
     return SALTS_EINVAL;
   if (impl->live_commands == 0u || impl->queued_bytes < entry->copied_payload_bytes ||
-      impl->free_count >= impl->capacity)
+      (slot < impl->ordinary_capacity && impl->free_count >= impl->ordinary_capacity))
     return SALTS_EPROTO;
   if ((entry->size != 0u &&
        (entry->payload == NULL || entry->copied_payload_bytes != entry->size)) ||
@@ -305,9 +328,25 @@ int cnet_command_queue_release(cnet_command_queue *queue, cnet_command_view *vie
   entry->size = 0u;
   entry->argument = 0u;
   entry->state = CNET_COMMAND_ENTRY_FREE;
-  impl->free_slots[impl->free_count++] = (uint32_t)slot;
+  if (slot < impl->ordinary_capacity)
+    impl->free_slots[impl->free_count++] = (uint32_t)slot;
   memset(view, 0, sizeof(*view));
   return SALTS_OK;
+}
+
+int cnet_command_queue_retire_close(cnet_command_queue *queue, cnet_session_handle connection) {
+  cnet_command_queue_impl *impl = cnet_command_impl(queue);
+  if (impl == NULL || !cnet_session_handle_valid(connection) ||
+      connection.slot > impl->capacity - impl->ordinary_capacity) return SALTS_EINVAL;
+  const size_t slot = impl->ordinary_capacity + (size_t)connection.slot - 1u;
+  cnet_command_entry *entry = &impl->entries[slot];
+  if (entry->state == CNET_COMMAND_ENTRY_FREE) return SALTS_OK;
+  if (entry->connection.generation != connection.generation ||
+      entry->state != CNET_COMMAND_ENTRY_QUEUED) return SALTS_EPROTO;
+  cnet_command_unlink(impl, entry);
+  entry->state = CNET_COMMAND_ENTRY_BORROWED;
+  cnet_command_view view = {._sequence = cnet_command_token(slot, entry->generation)};
+  return cnet_command_queue_release(queue, &view);
 }
 
 int cnet_command_queue_close(cnet_command_queue *queue) {
@@ -353,9 +392,8 @@ int cnet_command_queue_destroy(cnet_command_queue *queue) {
   if (queue == NULL) return SALTS_EINVAL;
   if (impl == NULL) return SALTS_OK;
   if (!impl->close_complete || impl->live_commands != 0u || impl->queued_count != 0u ||
-      impl->free_count != impl->capacity)
+      impl->free_count != impl->ordinary_capacity)
     return SALTS_EBUSY;
-  cnet_storage_free(impl->queued_slots);
   cnet_storage_free(impl->free_slots);
   cnet_storage_free(impl->entries);
   mem_destroy(&impl->payload_pool);

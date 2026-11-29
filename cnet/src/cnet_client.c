@@ -1951,45 +1951,13 @@ int cnet_receive(cnet_client *client, cnet_connection connection, size_t demand)
 int cnet_close(cnet_client *client, cnet_connection connection) {
   cnet_client_impl *impl = cnet_client_get(client);
   cnet_shard_connection internal = {0};
-  cnet_client_record *record;
-  int status;
-
   if (impl == NULL) return SALTS_EINVAL;
-
-  if (cnet_active_callback_client == impl) {
-      if (!impl->admission_open) status = SALTS_ESHUTDOWN;
-    else {
-      record = cnet_client_find_record(impl, connection, &internal);
-      if (record == NULL) status = SALTS_ENOENT;
-      else if (record->close_command_pending) status = SALTS_EALREADY;
-      else {
-        status = cnet_shards_close(&impl->shards, internal);
-        if (status == SALTS_OK) record->close_command_pending = true;
-      }
-    }
-      return status;
-  }
-
+  if (impl->owner_thread != sync_thread_current_token()) return SALTS_EPERM;
   if (!impl->admission_open) return SALTS_ESHUTDOWN;
-  record = cnet_client_find_record(impl, connection, &internal);
+  cnet_client_record *record = cnet_client_find_record(impl, connection, &internal);
   if (record == NULL) return SALTS_ENOENT;
   if (record->close_command_pending) return SALTS_EALREADY;
-
-  if (record->pending_writes == 0u && record->receive_pending == 0u &&
-      !record->tls_command_pending) {
-    cnet_session_state session_state = CNET_SESSION_FREE;
-    status = cnet_client_record_session_state(impl, record, &session_state);
-    if (status != SALTS_OK) return status;
-    if (session_state == CNET_SESSION_DRAINING || session_state == CNET_SESSION_TERMINAL)
-      return SALTS_EALREADY;
-    if (session_state == CNET_SESSION_OPEN) {
-      status = cnet_shards_close_direct(&impl->shards, internal);
-      if (status == SALTS_OK || status == SALTS_EALREADY) return status;
-      if (status != SALTS_EBUSY && status != SALTS_ENOBUFS) return status;
-    }
-  }
-
-  status = cnet_shards_close(&impl->shards, internal);
+  const int status = cnet_shards_close(&impl->shards, internal);
   if (status == SALTS_OK) record->close_command_pending = true;
   return status;
 }
