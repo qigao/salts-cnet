@@ -403,9 +403,7 @@ static int cnet_dispatcher_request_closes(cnet_dispatcher_impl *impl) {
         entry->connection.session.slot == connection.session.slot &&
         entry->connection.session.generation == connection.session.generation)
       entry->close_requested = false;
-    if (close_status != SALTS_ENOBUFS && status == SALTS_OK) {
-      status = close_status;
-    }
+    if (status == SALTS_OK) status = close_status;
   }
   return status;
 }

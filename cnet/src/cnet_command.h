@@ -20,6 +20,8 @@ typedef struct cnet_command_queue_config {
   /** Aggregate live copied-payload budget; zero preserves capacity times max payload. */
   size_t payload_capacity_bytes;
   cnet_allocator storage;
+  /** One payload-free CLOSE descriptor per connection slot. */
+  size_t close_capacity;
 } cnet_command_queue_config;
 
 typedef struct cnet_command_queue_stats {
@@ -84,7 +86,8 @@ typedef struct cnet_command_view {
 SALTS_CNET_EXPORT
 int cnet_command_queue_init(cnet_command_queue *queue, const cnet_command_queue_config *config);
 
-/** Single-owner, nonblocking; full capacity returns `SALTS_ENOBUFS`. */
+/** Single-owner FIFO. Ordinary capacity excludes reserved CLOSE slots.
+ * One pending CLOSE per live connection slot; a duplicate returns EALREADY. */
 SALTS_CNET_EXPORT
 int cnet_command_queue_publish(cnet_command_queue *queue, const cnet_command *command);
 
@@ -93,6 +96,9 @@ SALTS_CNET_EXPORT
 int cnet_command_queue_take(cnet_command_queue *queue, cnet_command_view *out_view);
 SALTS_CNET_EXPORT
 int cnet_command_queue_release(cnet_command_queue *queue, cnet_command_view *view);
+
+/* Terminal recycling retires a still-queued CLOSE for that exact generation. */
+int cnet_command_queue_retire_close(cnet_command_queue *queue, cnet_session_handle connection);
 
 /**
  * Closes admission on the owner thread. A repeated close returns

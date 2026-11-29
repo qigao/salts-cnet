@@ -1352,8 +1352,11 @@ int cnet_receive(cnet_client *client, cnet_connection connection, size_t demand)
  * partial peer records. The same wait applies to retained final sends.
  * Expiry reports
  * `CNET_CONNECTION_FAILED` with `SALTS_ETIMEDOUT` at the shutdown stage.
- * @return `SALTS_OK`, `SALTS_EALREADY`, `SALTS_ENOENT`, `SALTS_ESHUTDOWN`, or
- * a bounded queue error.
+ * Owner-only (including its callbacks). One preallocated CLOSE descriptor
+ * per live connection slot; ordinary command/write saturation cannot reject
+ * this transition. Successful admission immediately fences new sends/reads.
+ * @return `SALTS_OK`, `SALTS_EALREADY`, `SALTS_ENOENT`, `SALTS_ESHUTDOWN`,
+ * `SALTS_EPERM` or invalid-handle/owner errors.
  */
 SALTS_CNET_EXPORT
 int cnet_close(cnet_client *client, cnet_connection connection);

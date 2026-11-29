@@ -3350,34 +3350,6 @@ int cnet_owner_receive_direct(cnet_owner *owner, cnet_session_handle session_han
   return status;
 }
 
-int cnet_owner_close_direct(cnet_owner *owner, cnet_session_handle session_handle) {
-  cnet_owner_impl *impl = cnet_owner_get(owner);
-  cnet_owner_session *session;
-  cnet_session_state state = CNET_SESSION_FREE;
-  int status;
-
-  if (impl == NULL) return SALTS_EINVAL;
-  if (impl->closed) return SALTS_ESHUTDOWN;
-  session = cnet_owner_find_session(impl, session_handle);
-  if (session == NULL) return SALTS_ENOENT;
-  status = cnet_session_table_state(impl->sessions, session_handle, &state);
-  if (status != SALTS_OK) return status;
-  if (state == CNET_SESSION_DRAINING || state == CNET_SESSION_TERMINAL) return SALTS_EALREADY;
-  if (state != CNET_SESSION_OPEN) return SALTS_EBUSY;
-  if (session->active_requests != 0u || session->receive_demand != 0u || session->read_active ||
-      session->write_active || session->resolve_active || session->close_requested ||
-      cnet_write_handle_valid(session->tls_send_write.handle))
-    return SALTS_EBUSY;
-  if (!session->owner_work_queued && impl->session_work_count == impl->connection_capacity)
-    return SALTS_ENOBUFS;
-
-  status = cnet_session_table_begin_close(impl->sessions, session_handle);
-  if (status != SALTS_OK) return status;
-  session->close_requested = true;
-  status = cnet_owner_queue_session_work(impl, session_handle);
-  return status;
-}
-
 int cnet_owner_wake(cnet_owner *owner) {
   cnet_owner_impl *impl = cnet_owner_get(owner);
   if (impl == NULL) return SALTS_EINVAL;

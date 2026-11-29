@@ -5597,6 +5597,112 @@ cleanup:
   return result;
 }
 
+typedef struct {
+  tcp_probe io;
+  cnet_client *client;
+  mem_slice_t slice;
+  int receive_results[3];
+  int send_results[3];
+  int close_result, duplicate_result, late_send, late_receive;
+  cnet_operation operations[3];
+} saturated_close_probe;
+
+static void saturated_close_state(void *user, cnet_connection connection,
+    cnet_connection_state state, const cnet_error *error) {
+  saturated_close_probe *p = user;
+  on_state(&p->io, connection, state, error);
+  if (state != CNET_CONNECTION_CONNECTED) return;
+  const cnet_send_options options = {
+      .segments = &p->slice, .segment_count = 1u, .complete = on_operation, .user = &p->io};
+  /* All calls execute on the actual native owner's callback. No deferred
+   * command or retained write can be consumed until the callback returns. */
+  for (size_t i = 0; i < 3u; ++i) {
+    p->receive_results[i] = cnet_receive(p->client, connection, 1u);
+    p->send_results[i] = cnet_send(p->client, connection, &options, &p->operations[i], NULL);
+  }
+  p->close_result = cnet_close(p->client, connection);
+  p->duplicate_result = cnet_close(p->client, connection);
+  cnet_operation rejected = {0};
+  p->late_send = cnet_send(p->client, connection, &options, &rejected, NULL);
+  p->late_receive = cnet_receive(p->client, connection, 1u);
+}
+
+static int test_close_under_command_and_write_saturation(void) {
+  cnet_client client = {0};
+  cnet_listener listener = {0};
+  cnet_client_config config = client_config();
+  const cnet_listener_config listener_config = {backend_kind(), "127.0.0.1", 0u, 2u};
+  cnet_connection connection = {0}, stale = {0};
+  saturated_close_probe probe = {0};
+  test_socket peer = TEST_INVALID_SOCKET;
+  mem_buffer_t *buffer = NULL;
+  uint16_t port = 0u;
+  int ready = 0, result = 0;
+  config.connection_capacity = 1u;
+  config.command_capacity = 2u;
+  VERIFY(cnet_listener_init(&listener, &listener_config) == SALTS_OK);
+  VERIFY(cnet_listener_port(&listener, &port) == SALTS_OK && port != 0u);
+  VERIFY(cnet_client_init(&client, &config) == SALTS_OK);
+  buffer = mem_get_buffer(mem_global(), 1u);
+  VERIFY(buffer != NULL);
+  *mem_buffer_data(buffer) = 0x53;
+  mem_set_used(buffer, 1u);
+  struct sockaddr_in remote = {0};
+  remote.sin_family = AF_INET;
+  remote.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  remote.sin_port = htons(port);
+
+  for (unsigned round = 0; round < 2u; ++round) {
+    probe = (saturated_close_probe){.client = &client, .slice = mem_slice(buffer, 0u, 1u)};
+    const cnet_observer observer = {saturated_close_state, on_borrowed, &probe, NULL};
+    peer = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    VERIFY(peer != TEST_INVALID_SOCKET && test_recv_timeout(peer) == 0);
+    VERIFY(connect(peer, (const struct sockaddr *)&remote, (int)sizeof(remote)) == 0);
+    VERIFY(cnet_listener_wait(&listener, 5000u, &ready) == SALTS_OK && ready == 1);
+    VERIFY(cnet_listener_accept(&listener, &client, &observer, &connection) == SALTS_OK);
+    if (round) {
+      VERIFY(connection.slot == stale.slot && connection.generation != stale.generation);
+      VERIFY(cnet_close(&client, stale) == SALTS_ENOENT);
+    }
+    VERIFY(poll_until(&client, &probe.io.terminal, 1u) == SALTS_OK);
+    VERIFY(probe.io.connected == 1u && probe.io.terminal == 1u && probe.io.failed == 0u);
+    VERIFY(probe.receive_results[0] == SALTS_OK && probe.receive_results[1] == SALTS_OK);
+    VERIFY(probe.receive_results[2] == SALTS_ENOBUFS);
+    VERIFY(probe.send_results[0] == SALTS_OK && probe.send_results[1] == SALTS_OK);
+    VERIFY(probe.send_results[2] == SALTS_ENOBUFS && probe.operations[2].id == 0u);
+    VERIFY(probe.close_result == SALTS_OK && probe.duplicate_result == SALTS_EALREADY);
+    VERIFY(probe.late_send == SALTS_EBUSY && probe.late_receive == SALTS_EBUSY);
+    VERIFY(probe.io.completed == 2u && probe.io.completions_at_terminal == 2u);
+    VERIFY(probe.io.borrowed_received == 0u);
+    cnet_send_usage usage = {0};
+    VERIFY(cnet_client_send_usage(&client, (cnet_connection){0}, &usage) == SALTS_OK);
+    VERIFY(usage.operations == 0u && usage.bytes == 0u && usage.backing_bytes == 0u);
+    mem_slice_release(&probe.slice);
+    VERIFY(mem_buffer_ref_count(buffer) == 1u);
+    VERIFY(cnet_close(&client, connection) == SALTS_ENOENT);
+    stale = connection;
+    test_close_socket(peer);
+    peer = TEST_INVALID_SOCKET;
+  }
+  VERIFY(cnet_client_stop(&client, 5000u) == SALTS_OK);
+  VERIFY(cnet_client_destroy(&client) == SALTS_OK);
+  VERIFY(cnet_listener_close(&listener) == SALTS_OK);
+  VERIFY(cnet_listener_destroy(&listener) == SALTS_OK);
+cleanup:
+  test_close_socket(peer);
+  if (client.impl != NULL) {
+    (void)cnet_client_stop(&client, 5000u);
+    (void)cnet_client_destroy(&client);
+  }
+  mem_slice_release(&probe.slice);
+  if (buffer != NULL) mem_buffer_release(buffer);
+  if (listener.impl != NULL) {
+    (void)cnet_listener_close(&listener);
+    (void)cnet_listener_destroy(&listener);
+  }
+  return result;
+}
+
 spec("CNet real TCP loopback and retained slice") {
   for (size_t depth = 1u; depth <= 8u; depth *= 8u) {
     for (unsigned composed = 0u; composed < 2u; ++composed) {
@@ -5743,6 +5849,9 @@ spec("CNet real TCP loopback and retained slice") {
       const int result = saltscore_native_entry_test_cnet_dial_ready(close_mode);
       check(result == 0, "native Dial READY returned %d", result);
     }
+  }
+  it("admits one generation-bound close despite saturated native command and write queues") {
+    check_equal(test_close_under_command_and_write_saturation(), 0);
   }
   it("recovers bounded send credits after rejected FINAL and rejects stale connection generations") {
     const int result = saltscore_native_entry_test_cnet_send_backpressure();
