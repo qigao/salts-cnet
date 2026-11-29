@@ -1552,15 +1552,19 @@ static int run_go_tls_client(const char *port_path,
       if (responses_admitted < rounds)
         REQUIRE(cnet_receive(&server, probe.connection, 1u) == SALTS_OK);
     }
-    if (((expect_invalid_close && !expect_eof_race) || strcmp(outcome, "accept") == 0) &&
+    if (((expect_invalid_close && !expect_eof_race) ||
+         strcmp(outcome, "accept") == 0 || expect_gated_receive) &&
         response_sent && probe.sent_count && !send_marker_published) {
       /*
-       * Isolate authenticated-reply completion from the separate
-       * post-authenticated invalid-close gate. An independent Go peer
-       * must not inject EOF/bad alert until production CNet has actually
-       * published the SEND event for G; ciphertext reception alone is not
-       * that guarantee. The negative case still requires a real FAILED
-       * terminal after the peer's invalid close.
+       * Isolate authenticated-reply completion from peer teardown.
+       * An independent Go peer must not close TCP or inject an invalid
+       * alert until CNet has published the SEND event for G; receiving
+       * ciphertext alone does not prove native send completion. The gated
+       * case first waits for .ready (receive armed), then .sent (reply
+       * completed), just as the ordinary successful cases wait for .sent.
+       * Negative cases still require a real FAILED terminal after invalid
+       * close; the explicit EOF-before-write races deliberately bypass
+       * this gate.
        */
       char send_ready_path[1024];
       FILE *send_ready;
@@ -1671,7 +1675,10 @@ static int run_go_tls_client(const char *port_path,
     REQUIRE(probe.received_count == 0u && probe.sent_count == 0u);
     REQUIRE(!response_sent);
   } else if (should_verify) {
-    if (expect_gated_receive) REQUIRE(gated_ready_published);
+    if (expect_gated_receive) {
+      REQUIRE(gated_ready_published);
+      REQUIRE(send_marker_published);
+    }
     if (probe.connected_count != 1u || probe.failed != 0u) {
       /* Log only stable public CNet state on a real TLS/mTLS failure.
        * A peer TLS 1.3 timeout must not hide whether NativeIO accepted

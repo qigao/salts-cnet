@@ -621,9 +621,10 @@ func clientScenario(t *testing.T, f peerFixtures, proto, name, mode string) {
 		}
 		io.Copy(io.Discard, raw)
 	default:
-		if mode != "gated" {
-			p.marker(t, ".sent")
-		}
+		// Receiving G is not proof that CNet has consumed the native
+		// write completion. In the gated case .ready orders the request
+		// and .sent orders peer teardown, independently.
+		p.marker(t, ".sent")
 	}
 	raw.Close()
 	p.wait(t, proto, outcome)
