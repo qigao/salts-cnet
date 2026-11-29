@@ -2334,6 +2334,10 @@ int cnet_packet_send_tagged(cnet_packet_endpoint *endpoint, cnet_packet_session 
                             const void *data, size_t size, uint64_t tag);
 
 /** Drives socket completions and all due KCP timers on the owned backend.
+ * For established KCP, a timer flush rejected by the bounded datagram
+ * output capacity (ENOBUFS) is wire loss. KCP retains admitted logical
+ * segments until ACK or its actual terminal failure; the endpoint does not
+ * report this wire loss as a logical failure or a poll error.
  * A borrowed endpoint returns SALTS_ENOTSUP. */
 SALTS_CNET_EXPORT
 int cnet_packet_poll(cnet_packet_endpoint *endpoint, uint32_t timeout_ms, size_t *out_events);
@@ -2342,8 +2346,9 @@ int cnet_packet_poll(cnet_packet_endpoint *endpoint, uint32_t timeout_ms, size_t
  * Advances one borrowed endpoint without observing or waiting. The positive
  * timer_budget bounds the session slots visited for timer updates. Successive
  * calls resume at the next slot. Advances deferred UDP work during stop.
- * out_events counts UDP I/O callbacks, as in cnet_packet_poll(). KCP timers
- * may publish packet callbacks even when that count is zero.
+ * out_events counts UDP I/O callbacks, as in cnet_packet_poll(). The same
+ * established KCP wire-loss contract applies to timer output saturation.
+ * KCP timers may publish packet callbacks even when that count is zero.
  */
 SALTS_CNET_EXPORT
 int cnet_packet_advance_external(cnet_packet_endpoint *endpoint,

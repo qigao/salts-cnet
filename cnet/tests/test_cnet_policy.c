@@ -398,7 +398,7 @@ typedef struct policy_loopback_probe {
   cnet_packet_session terminal_session;
   cnet_message_kind receive_kind;
   size_t receive_size;
-  unsigned char receive_data[32];
+  unsigned char receive_data[12288];
 } policy_loopback_probe;
 
 static int policy_loopback_admit(void *user, cnet_packet_endpoint *endpoint,
@@ -489,7 +489,7 @@ static int policy_loopback_drive(cnet_packet_endpoint *endpoint) {
 }
 
 static int policy_loopback_pair(cnet_packet_protocol protocol, bool secure) {
-  const unsigned char payload[] = {0x52u, 0x43u, 0x4eu, 0x45u, 0x54u};
+  unsigned char payload[12288];
   const uint64_t tag = UINT64_C(0x5a26abcdef123456);
   const uint32_t conversation = protocol == CNET_PACKET_KCP && !secure
                                     ? UINT32_C(0x12345678) : 0u;
@@ -506,6 +506,9 @@ static int policy_loopback_pair(cnet_packet_protocol protocol, bool secure) {
   int failure = 0;
   int stop_status;
   const bool is_kcp = protocol == CNET_PACKET_KCP;
+  const size_t payload_size = is_kcp ? sizeof(payload) : 5u;
+  for (size_t i = 0u; i < payload_size; ++i)
+    payload[i] = (unsigned char)(i * 13u + 0x52u);
 #define PAIR_REQUIRE(expr) do { if (!(expr)) { failure = __LINE__; goto cleanup; } } while (0)
 
   outbound.protocol = protocol;
@@ -514,6 +517,11 @@ static int policy_loopback_pair(cnet_packet_protocol protocol, bool secure) {
   client_config.datagram.send_capacity = 8u;
   client_config.datagram.request_capacity = 16u;
   client_config.datagram.completion_batch_capacity = 16u;
+  /* A full initial KCP window emits more than eight actual datagrams for
+   * the 12 KiB message. Native send slots remain occupied until observe;
+   * the bounded output rejection cannot be hidden by synchronous progress.
+   * No application resend: only the protocol may recover its wire loss. */
+  if (is_kcp) client_config.kcp.no_congestion_window = true;
   server_config.datagram.send_capacity = 8u;
   server_config.datagram.request_capacity = 16u;
   server_config.datagram.completion_batch_capacity = 16u;
@@ -557,7 +565,7 @@ static int policy_loopback_pair(cnet_packet_protocol protocol, bool secure) {
     /* Native wire hello is not an authenticated channel or application READY. */
     PAIR_REQUIRE(outbound.connecting == 1u && outbound.opened == 0u);
     PAIR_REQUIRE(cnet_packet_send_tagged(&client, session, payload,
-                                        sizeof(payload), tag) == SALTS_EBUSY);
+                                        payload_size, tag) == SALTS_EBUSY);
     PAIR_REQUIRE(outbound.terminals == 0u);
     deadline = monotonic_ms() + 8000u;
     while ((outbound.opened == 0u || inbound.opened == 0u) &&
@@ -575,7 +583,7 @@ static int policy_loopback_pair(cnet_packet_protocol protocol, bool secure) {
   }
 
   PAIR_REQUIRE(cnet_packet_send_tagged(&client, session, payload,
-                                      sizeof(payload), tag) == SALTS_OK);
+                                      payload_size, tag) == SALTS_OK);
   PAIR_REQUIRE(outbound.terminals == 0u);
   deadline = monotonic_ms() + 8000u;
   if (!is_kcp) {
@@ -602,12 +610,12 @@ static int policy_loopback_pair(cnet_packet_protocol protocol, bool secure) {
   PAIR_REQUIRE(inbound.received == 1u && inbound.admitted == 1u);
   PAIR_REQUIRE(inbound.opened == 1u);
   PAIR_REQUIRE(inbound.receive_kind == (is_kcp ? CNET_MESSAGE_BYTES : CNET_MESSAGE_DATAGRAM));
-  PAIR_REQUIRE(inbound.receive_size == sizeof(payload) &&
-               memcmp(inbound.receive_data, payload, sizeof(payload)) == 0);
+  PAIR_REQUIRE(inbound.receive_size == payload_size &&
+               memcmp(inbound.receive_data, payload, payload_size) == 0);
   PAIR_REQUIRE(outbound.terminals == 1u &&
                outbound.terminal_status == SALTS_OK &&
                outbound.terminal_tag == tag &&
-               outbound.terminal_size == sizeof(payload) &&
+               outbound.terminal_size == payload_size &&
                outbound.terminal_session.slot == session.slot &&
                outbound.terminal_session.generation == session.generation);
   PAIR_REQUIRE(outbound.errors == 0u && inbound.errors == 0u);
@@ -1785,7 +1793,7 @@ spec("CNet native policy and channel admission") {
     const int failed = policy_loopback_pair(CNET_PACKET_UDP, false);
     check(failed == 0, "UDP packet endpoint: failed source line %d", failed);
   }
-  it("requires real KCP peer ACK before logical-send terminal") {
+  it("settles real multi-segment KCP through bounded wire output and peer ACK") {
     const int failed = policy_loopback_pair(CNET_PACKET_KCP, false);
     check(failed == 0, "KCP packet endpoint: failed source line %d", failed);
   }
@@ -1829,7 +1837,7 @@ spec("CNet native policy and channel admission") {
     const int failed = policy_shared_kcp(true);
     check(failed == 0, "Shared authenticated KCP: failed source line %d", failed);
   }
-  it("requires secure KCP handshake READY and authenticated protocol ACK") {
+  it("settles authenticated multi-segment KCP through bounded FEC wire output and ACK") {
     const int failed = policy_loopback_pair(CNET_PACKET_KCP, true);
     check(failed == 0, "Secure KCP packet endpoint: failed source line %d", failed);
   }

@@ -1183,6 +1183,8 @@ static size_t cnet_packet_update_kcp(cnet_packet_endpoint_impl *impl,
     int status;
     if (++index == impl->session_capacity) index = 0u;
     if (!record->occupied || record->closing) continue;
+    const bool established = !record->secure_kcp_initialized ||
+                             cnet_secure_kcp_established(&record->secure_kcp);
     status = record->secure_kcp_initialized
                  ? cnet_secure_kcp_update(&record->secure_kcp, now_ms)
                  : cnet_kcp_update(&record->kcp, now_ms);
@@ -1197,7 +1199,14 @@ static size_t cnet_packet_update_kcp(cnet_packet_endpoint_impl *impl,
         continue;
       }
     }
-    if (status != SALTS_OK)
+    /* An established KCP timer flush reports the wire-output admission
+     * result. Exhausted datagram slots mean a lost wire packet, not a
+     * failed reliable message. The KCP send window retains the original
+     * segments and owns ACK/retransmission/dead-link settlement. Do not
+     * escalate this bounded output loss to the shared endpoint. Handshake
+     * errors, logical admission, input failures and other errors retain
+     * their original contracts. */
+    if (status != SALTS_OK && !(established && status == SALTS_ENOBUFS))
       cnet_packet_user_error(impl, cnet_packet_record_handle(impl, record), status);
   }
   cnet_packet_sweep_closed(impl);
