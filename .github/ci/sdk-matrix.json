@@ -119,7 +119,7 @@
       "triplet": "x64-linux",
       "preset": "llvm-native-tsan-user",
       "android_abi": "",
-      "package": true
+      "package": false
     }
   ]
 }

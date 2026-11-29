@@ -292,13 +292,16 @@ ASan/UBSan additionally uses the ordinary Linux x64 Clang foundation and
 instruments this network graph; that does not qualify the prebuilt foundation
 under ASan/UBSan. TSan requires the matching `linux-clang-x64-tsan` SDK,
 published in SaltsBase 0.1.2, so its shared synchronization is instrumented too.
-The current matrix in `.github/ci/sdk-matrix.json` is authoritative. Release
-0.1.23 adds the qualified `linux-x64-tsan` SDK to the seven ordinary platform
-archives. It is a separate instrumented dependency profile, not a substitute
-for the ordinary Linux SDK. Its producer uses the matching TSan SaltsBase
-SDK; the release manifest and SHA256SUMS cover it just like the other
-published profiles. GCC and ASan/UBSan remain qualification-only profiles.
-Previously published releases are not modified.
+The current matrix in `.github/ci/sdk-matrix.json` is authoritative. Publish
+only the seven ordinary platform SDK archives. GCC, ASan/UBSan and TSan
+remain qualification-only profiles; instrumented outputs are workflow
+artifacts, not downstream release dependencies. The existing CNet TSan job
+continues to use its pinned instrumented Base input for now. A downstream
+defect should be reported in the responsible GitHub repository with exact
+source, SDK versions, a reproducer and CI evidence; do not publish a
+sanitizer SDK solely to satisfy downstream CI.
+The historical v0.1.23 release includes a TSan archive; its published
+assets, manifest and tag remain immutable.
 
 Android links Core's own `libcnet.so` with explicit 16 KiB maximum/common
 page alignment, matching the Base 0.1.3 SDK. Both Android CI profiles install
