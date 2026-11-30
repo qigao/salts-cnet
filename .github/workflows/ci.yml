@@ -299,7 +299,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          brew install ninja pkgconf
+          brew install ninja pkgconf llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
 
       - name: Install Windows build tools
         if: runner.os == 'Windows'

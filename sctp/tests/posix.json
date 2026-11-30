@@ -1,5 +1,13 @@
 {
   "targets": {
+    "cnet_sctp_pion_oracle_peer": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": "linux", "native": true },
+      "sources": { "files": ["independent/pion_peer.c"] },
+      "private": { "deps": ["cnet_sctp_session"] },
+      "options": { "werror": true }
+    },
     "cnet_sctp_test_provider_dso": {
       "kind": "shared",
       "testOnly": true,

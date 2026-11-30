@@ -16,7 +16,8 @@
           "public": {
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/tinytest.lib"
-            ]
+            ],
+            "flags": ["/wd4100"]
           }
         },
         {
@@ -432,7 +433,8 @@
           },
           "public": {
             "libs": [
-              "ws2_32"
+              "ws2_32",
+              "advapi32"
             ]
           }
         },
