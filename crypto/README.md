@@ -1,54 +1,26 @@
 # Crypto native module
 
-`Salts::Crypto` is the first-party cryptographic facade of
-[SaltsCNet](../README.md). It produces exactly **one first-party
-shared library** and privately links the **imported vcpkg `GmSSL::GmSSL` static
-provider**. Do not compile a second GmSSL native implementation or a generic
-ASN.1 reader inside Crypto.
+`salts_crypto` is the first-party cryptographic shared library in
+[SaltsCNet](../README.md). It privately links the GmSSL static provider from the
+selected vcpkg SDK and curve implementations from `vendor/libecc`.
 
-`crypto/src/asn1/crypto.c` contains ECDSA DER SignatureValue and RFC 8410
-SPKI/PKCS8 format logic. The canonical general-purpose BER/DER, OID, TLV,
-reader and owned Value Tree belong to the separately installed SaltsBase SDK, imported as
-`Salts::ASN1` and consumed directly through `<asn1.h>`. All public APIs are `Salts::XXX`
-CMake targets, C11 source and C++17-usable C headers.
-
-Use the repository's user presets for the ASN1/Crypto/CNet build and formal
-CTest suite. GmSSL comes from the environment-selected preinstalled vcpkg SDK.
-Its source/port identity belongs to that SDK's provenance. Crypto never compiles
-a duplicate native provider. Private curve/signature objects live in the
-repository's `vendor/libecc/`.
-No backwards-compatibility alias, fallback or duplicate BER/DER owner.
-
-GmSSL provenance and licenses remain explicit. Production CNet calls only the
-opaque Crypto stream API. Runtime consumers distribute both CNet and Crypto
-shared libraries. GmSSL and libecc targets and symbols remain private.
-
-Installed consumers resolve the matching `SaltsBase`, then use
-`find_package(SaltsCNet CONFIG REQUIRED)` and link `Salts::Crypto`.
-`Salts::ASN1` comes from the matching separately installed SaltsBase SDK.
-Direct codec consumers use `find_package(SaltsBase CONFIG REQUIRED)` and link
-`Salts::ASN1`; Crypto does not export a second ASN1 owner.
+`crypto/src/asn1/crypto.c` implements the ECDSA DER SignatureValue and RFC 8410
+SPKI/PKCS8 formats. SaltsBase owns BER/DER, OID, TLV and the Value Tree.
+Use its public `<asn1.h>` API directly for general ASN.1 work.
 
 ## Unified SDK packaging
 
-Crypto's shared library, headers and `Salts::Crypto` target belong to the root
-SaltsCNet export set. The former independent `CryptoConfig.cmake` and package
-version are no longer produced. Restoring that separate package would retain
-two SDK configuration/version owners; the unified export instead keeps the
-module and its dependencies in one root-owned build and installation graph.
-
-Consumers migrate `find_package(Crypto ...)` or `find_package(SaltsCore ...)`
-to `find_package(SaltsCNet ...)`;
-the linked targets and public header paths remain stable.
-Consumers do not discover the private provider. The package rename changes
-CMake discovery, not TLS behavior,
-physical runtime ownership, library filenames or the `Salts::` namespace.
+Build and test Crypto with the [root Slate presets](../README.md#build-and-test).
+Consumers import `share/slate/salts_crypto/pkg.json` from the installed
+[SaltsCNet SDK](../README.md#consume-the-installed-sdk). The package exposes
+the Crypto C API and its SaltsBase link inputs. The installation records GmSSL
+and libecc licenses. Production CNet uses the opaque Crypto stream API and
+ships the Crypto shared library as a runtime dependency.
 
 ## General primitives and key lifecycle
 
 SNMPv3 interoperability uses the HMAC-MD5, DES-CBC and AES-128-CFB128
-entry points in `<crypto/symmetric.h>`. The installed `SaltsCNet` package
-reports their availability via `SaltsCNet_LEGACY_SNMP_CRYPTO`. These entry
+entry points in `<crypto/symmetric.h>`. These entry
 points serve existing protocols and keep provider state private. With an SDK
 without this capability, keep the existing application and SDK pair together.
 HMAC-MD5 and DES-CBC are provided only for existing protocol interoperability;

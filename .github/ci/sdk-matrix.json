@@ -7,9 +7,10 @@
       "sdk": "linux-clang-x64",
       "target": "x64",
       "triplet": "x64-linux",
-      "preset": "llvm-native-release-user",
-      "android_abi": "",
-      "package": true
+      "preset": "release",
+      "package": true,
+      "platform": "linux-x64",
+      "tests": "tests"
     },
     {
       "rid": "linux-arm64",
@@ -18,9 +19,10 @@
       "sdk": "linux-clang-arm64",
       "target": "arm64",
       "triplet": "arm64-linux",
-      "preset": "llvm-native-release-user",
-      "android_abi": "",
-      "package": true
+      "preset": "release",
+      "package": true,
+      "platform": "linux-arm64",
+      "tests": "tests"
     },
     {
       "rid": "linux-gcc-x64",
@@ -29,9 +31,10 @@
       "sdk": "linux-gcc-x64",
       "target": "x64",
       "triplet": "x64-linux",
-      "preset": "gcc-release-user",
-      "android_abi": "",
-      "package": false
+      "preset": "release",
+      "package": false,
+      "platform": "linux-x64",
+      "tests": "tests"
     },
     {
       "rid": "macos-arm64",
@@ -40,9 +43,10 @@
       "sdk": "macos-clang-arm64",
       "target": "arm64",
       "triplet": "arm64-osx",
-      "preset": "llvm-native-release-user",
-      "android_abi": "",
-      "package": true
+      "preset": "release",
+      "package": true,
+      "platform": "macos-arm64",
+      "tests": "tests"
     },
     {
       "rid": "linux-gcc-arm64",
@@ -51,9 +55,10 @@
       "sdk": "linux-gcc-arm64",
       "target": "arm64",
       "triplet": "arm64-linux",
-      "preset": "gcc-arm64-release-user",
-      "android_abi": "",
-      "package": false
+      "preset": "release",
+      "package": false,
+      "platform": "linux-arm64",
+      "tests": "tests"
     },
     {
       "rid": "windows-x64",
@@ -62,9 +67,10 @@
       "sdk": "windows-llvm-mingw-x64",
       "target": "x64",
       "triplet": "qigao-x64-windows-llvm-mingw",
-      "preset": "native-release-user",
-      "android_abi": "",
-      "package": true
+      "preset": "release",
+      "package": true,
+      "platform": "windows-x64",
+      "tests": "tests"
     },
     {
       "rid": "windows-arm64",
@@ -73,31 +79,34 @@
       "sdk": "windows-llvm-mingw-arm64",
       "target": "arm64",
       "triplet": "qigao-arm64-windows-llvm-mingw",
-      "preset": "llvm-mingw-native-arm64-release-user",
-      "android_abi": "",
-      "package": true
+      "preset": "release",
+      "package": true,
+      "platform": "windows-arm64",
+      "tests": "tests"
     },
     {
       "rid": "android-x64",
       "runner": "ubuntu-24.04",
-      "compiler": "ndk",
+      "compiler": "clang",
       "sdk": "android-x64",
       "target": "x64",
       "triplet": "x64-android",
-      "preset": "android-release-user",
-      "android_abi": "x86_64",
-      "package": true
+      "preset": "release",
+      "package": true,
+      "platform": "android-x64",
+      "tests": null
     },
     {
       "rid": "android-arm64",
       "runner": "ubuntu-24.04",
-      "compiler": "ndk",
+      "compiler": "clang",
       "sdk": "android-arm64",
       "target": "arm64",
       "triplet": "arm64-android",
-      "preset": "android-release-user",
-      "android_abi": "arm64-v8a",
-      "package": true
+      "preset": "release",
+      "package": true,
+      "platform": "android-arm64",
+      "tests": null
     },
     {
       "rid": "linux-x64-asan-ubsan",
@@ -106,9 +115,10 @@
       "sdk": "linux-clang-x64",
       "target": "x64",
       "triplet": "x64-linux",
-      "preset": "llvm-native-asan-ubsan-user",
-      "android_abi": "",
-      "package": false
+      "preset": "asan-ubsan",
+      "package": false,
+      "platform": "linux-x64",
+      "tests": "asan-ubsan"
     },
     {
       "rid": "linux-x64-tsan",
@@ -117,9 +127,34 @@
       "sdk": "linux-clang-x64-tsan",
       "target": "x64",
       "triplet": "x64-linux",
-      "preset": "llvm-native-tsan-user",
-      "android_abi": "",
-      "package": false
+      "preset": "tsan",
+      "package": false,
+      "platform": "linux-x64",
+      "tests": "tsan"
+    },
+    {
+      "rid": "windows-msvc-x64",
+      "runner": "windows-2025",
+      "compiler": "msvc",
+      "sdk": "windows-msvc-x64",
+      "target": "x64",
+      "triplet": "x64-windows",
+      "preset": "release-msvc",
+      "package": false,
+      "platform": "windows-x64",
+      "tests": "tests-msvc"
+    },
+    {
+      "rid": "windows-msvc-arm64",
+      "runner": "windows-11-arm",
+      "compiler": "msvc",
+      "sdk": "windows-msvc-arm64",
+      "target": "arm64",
+      "triplet": "arm64-windows",
+      "preset": "release-msvc",
+      "package": false,
+      "platform": "windows-arm64",
+      "tests": "tests-msvc"
     }
   ]
 }

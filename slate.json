@@ -1,4 +1,5 @@
 {
+  "version": "0.1.25",
   "include": [
     "slates/Platforms.json",
     "slates/DefaultPreset.json",
@@ -27,10 +28,14 @@
       "config": "tests"
     },
     "debug-msvc": {
-      "inherits": "debug",
+      "inherits": "release-msvc",
       "targetPlatform": "windows-x64",
       "toolchain": "msvc-win64",
-      "vsDevCmd": "${envPath:VSDEVCMD_BAT}"
+      "config": "debug-symbols",
+      "options": {
+        "optimization": "none",
+        "debugInfo": "full"
+      }
     },
     "debug-mingw": {
       "inherits": "debug",
@@ -41,6 +46,44 @@
       "inherits": "release",
       "config": "benchmark",
       "tests": true
+    },
+    "release-msvc": {
+      "inherits": "release",
+      "vsDevCmd": "${envPath:VSDEVCMD_BAT}",
+      "options": {
+        "cFlags": [
+          "/experimental:c11atomics"
+        ]
+      }
+    },
+    "tests-msvc": {
+      "inherits": "release-msvc",
+      "tests": true,
+      "config": "tests"
+    },
+    "asan-ubsan": {
+      "inherits": "tests",
+      "targetPlatform": "linux-x64",
+      "toolchain": "clang-linux-x64",
+      "options": {
+        "sanitizers": "address,undefined",
+        "debugInfo": "minimal"
+      },
+      "flags": [
+        "-fno-omit-frame-pointer"
+      ]
+    },
+    "tsan": {
+      "inherits": "tests",
+      "targetPlatform": "linux-x64",
+      "toolchain": "clang-linux-x64",
+      "options": {
+        "sanitizers": "thread",
+        "debugInfo": "minimal"
+      },
+      "flags": [
+        "-fno-omit-frame-pointer"
+      ]
     }
   }
 }

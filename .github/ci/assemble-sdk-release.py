@@ -3,11 +3,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from posixpath import join, normpath
 import shutil
 import tarfile
 
 root = Path(__file__).resolve().parents[2]
-version = json.loads((root / "vcpkg.json").read_text())["version-semver"]
+version = json.loads((root / "slate.json").read_text())["version"]
 source = os.environ["GITHUB_SHA"]
 base = os.environ["SALTS_BASE_VERSION"]
 cache = os.environ["VCPKG_CACHE_VERSION"]
@@ -15,22 +16,38 @@ matrix = json.loads((root / ".github/ci/sdk-matrix.json").read_text())["include"
 dist = root / "dist"
 dist.mkdir()
 sdks = []
+targets = ("cnet", "salts_crypto", "cnet_sctp_wire", "cnet_sctp_session", "cnet_sctp_dtls")
 for row in matrix:
-    if not row["package"]:
-        continue
     rid = row["rid"]
     artifact = root / "build/qualified-sdk" / f"salts-cnet-sdk-{rid}-{source}" / "salts-cnet-sdk.tar"
     with tarfile.open(artifact, "r:") as archive:
+        paths = {member.name.removeprefix("./") for member in archive.getmembers()}
         member, = (m for m in archive.getmembers() if m.name in ("salts-cnet-sdk-manifest.json", "./salts-cnet-sdk-manifest.json") and m.isfile())
         with archive.extractfile(member) as stream:
             embedded = json.loads(stream.read().decode("utf-8-sig"))
+        for target in targets:
+            directory = f"share/slate/{target}"
+            with archive.extractfile(f"{directory}/pkg.json") as stream:
+                package = json.load(stream)
+            if (package["name"], package["version"], package["os"], package["arch"]) != (
+                target, version, *row["platform"].rsplit("-", 1)
+            ):
+                raise ValueError(f"{rid}: unexpected Slate metadata for {target}")
+            public = package["public"]
+            libraries = [lib for lib in public["libs"] if "/" in lib or "\\" in lib]
+            links = public["includeDirs"] + public["libDirs"] + libraries + package["runtimeBins"]
+            for link in links:
+                if normpath(join(directory, link)) not in paths:
+                    raise ValueError(f"{rid}: {target} references missing SDK file {link}")
     expected = {
         "schema": 1, "version": version, "source": source, "profile": rid,
         "triplet": row["triplet"], "compiler": row["compiler"], "preset": row["preset"],
-        "base_version": base, "cache_version": cache, "native_tests": not row["android_abi"],
+        "base_version": base, "cache_version": cache, "native_tests": row["tests"] is not None,
     }
     if embedded != expected:
         raise ValueError(f"{rid}: SDK manifest does not match the qualification inputs")
+    if not row["package"]:
+        continue
     target = dist / f"salts-cnet-{version}-{rid}.tar"
     shutil.copyfile(artifact, target)
     with target.open("rb") as stream:

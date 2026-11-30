@@ -9,7 +9,6 @@
         "gmssl",
         "aklomp-base64",
         "c-ares",
-        "zstd",
         "vcpkg-make"
       ]
     }

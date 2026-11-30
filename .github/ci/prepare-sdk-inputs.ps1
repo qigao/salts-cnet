@@ -81,7 +81,7 @@ foreach ($profile in ($matrix.include.sdk | Sort-Object -Unique)) {
 }
 
 foreach ($triplet in ($matrix.include.triplet | Sort-Object -Unique)) {
-  & python $reader resolve-release "cmake/dependencies/$triplet.lock.json" `
+  & python $reader resolve-release "slates/dependencies/$triplet.lock.json" `
     --output-lock "$root/locks/$triplet.lock.json"
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   & python $reader download "$root/locks/$triplet.lock.json" --destination "$root/blobs"

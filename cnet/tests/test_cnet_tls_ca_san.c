@@ -11,6 +11,7 @@
 #include <core/error_codes.h>
 #include <crypto/tls_ext.h>
 #include <memory/buffer.h>
+#include <threads/threads.h>
 
 #include <stdbool.h>
 #include <errno.h>
@@ -2453,7 +2454,8 @@ static int tls_external_idle_peer_close(uint32_t read_timeout_ms, bool final_sen
   const uint64_t deadline = started + 1500u;
   while (end->state.terminal_count == 0u && monotonic_ms() < deadline) {
     REQUIRE(tls_bench_progress_end(end) == SALTS_OK);
-    sleep_ms(1u);
+    const struct timespec pause = {0, 1000000};
+    REQUIRE(thrd_sleep(&pause, NULL) == 0);
   }
   REQUIRE(end->state.terminal_count == 1u && end->state.failed == 1u);
   REQUIRE(end->state.last_error_status == SALTS_ETIMEDOUT);

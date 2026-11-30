@@ -15,7 +15,7 @@
           },
           "public": {
             "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/saltscore_tinytest.lib"
+              "${envPath:SALTS_BASE_ROOT}/lib/tinytest.lib"
             ]
           }
         },
@@ -29,7 +29,7 @@
           },
           "public": {
             "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_tinytest.a"
+              "${envPath:SALTS_BASE_ROOT}/lib/libtinytest.a"
             ]
           }
         }
@@ -43,43 +43,20 @@
       }
     },
     "saltsbase_core": {
-      "kind": "prebuilt",
-      "public": {
-        "requiredIncludeDirs": [
-          "${envPath:SALTS_BASE_ROOT}/include"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
+      "kind": "external",
+      "package": {
+        "provider": "salts",
+        "file": "${envPath:SALTS_BASE_ROOT}/share/slate/salts/pkg.json"
+      },
+      "install": {
+        "headers": [
+          {
+            "from": "${envPath:SALTS_BASE_ROOT}/include",
+            "to": "include"
+          }
+        ]
       },
       "variants": [
-        {
-          "when": {
-            "os": "windows",
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTS_BASE_ROOT}/bin/libsalts.dll"
-          ]
-        },
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/salts.lib"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTS_BASE_ROOT}/bin/salts.dll"
-          ]
-        },
         {
           "when": {
             "os": [
@@ -87,27 +64,53 @@
               "android"
             ]
           },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so",
+                "to": "lib"
+              }
             ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"
-          ]
+          }
         },
         {
           "when": {
             "os": "macos"
           },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib",
+                "to": "lib"
+              }
             ]
+          }
+        },
+        {
+          "when": {
+            "driver": "llvm-mingw"
           },
-          "runtimeBins": [
-            "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"
-          ]
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a",
+                "to": "lib"
+              }
+            ]
+          }
+        },
+        {
+          "when": {
+            "driver": "msvc"
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/salts.lib",
+                "to": "lib"
+              }
+            ]
+          }
         }
       ]
     },
@@ -134,6 +137,14 @@
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a"
             ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a",
+                "to": "lib"
+              }
+            ]
           }
         },
         {
@@ -143,6 +154,14 @@
           "public": {
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/coroutine.lib"
+            ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/coroutine.lib",
+                "to": "lib"
+              }
             ]
           }
         }
@@ -172,6 +191,14 @@
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a"
             ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a",
+                "to": "lib"
+              }
+            ]
           }
         },
         {
@@ -181,6 +208,14 @@
           "public": {
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/native_io.lib"
+            ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/native_io.lib",
+                "to": "lib"
+              }
             ]
           }
         },
@@ -250,6 +285,14 @@
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/libsimd.a"
             ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libsimd.a",
+                "to": "lib"
+              }
+            ]
           }
         },
         {
@@ -259,6 +302,14 @@
           "public": {
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/simd.lib"
+            ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/simd.lib",
+                "to": "lib"
+              }
             ]
           }
         }
@@ -288,6 +339,14 @@
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/libasn1.a"
             ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libasn1.a",
+                "to": "lib"
+              }
+            ]
           }
         },
         {
@@ -297,6 +356,14 @@
           "public": {
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/asn1.lib"
+            ]
+          },
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/asn1.lib",
+                "to": "lib"
+              }
             ]
           }
         }

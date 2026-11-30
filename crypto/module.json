@@ -200,13 +200,75 @@
               "-Wl,-u,_salts_crypto_ed448_sign"
             ]
           }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libasn1.a",
+              "${envPath:SALTS_BASE_ROOT}/lib/libsimd.a",
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libasn1.a",
+              "${envPath:SALTS_BASE_ROOT}/lib/libsimd.a",
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"
+            ]
+          }
+        },
+        {
+          "when": {
+            "driver": "llvm-mingw"
+          },
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libasn1.a",
+              "${envPath:SALTS_BASE_ROOT}/lib/libsimd.a",
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a"
+            ]
+          }
+        },
+        {
+          "when": {
+            "driver": "msvc"
+          },
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/asn1.lib",
+              "${envPath:SALTS_BASE_ROOT}/lib/simd.lib",
+              "${envPath:SALTS_BASE_ROOT}/lib/salts.lib"
+            ]
+          }
         }
       ],
       "install": {
+        "exportTarget": true,
+        "assets": [
+          {
+            "from": "../vendor/libecc/LICENSE",
+            "to": "share/licenses/Crypto/libecc"
+          },
+          {
+            "from": "$vcpkg/share/gmssl/copyright",
+            "to": "share/licenses/Crypto/gmssl"
+          }
+        ],
         "headers": [
           {
-            "from": "include/crypto",
-            "to": "include/crypto"
+            "from": "include",
+            "to": "include"
           }
         ]
       }
