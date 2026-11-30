@@ -13,15 +13,13 @@
 | [Crypto](crypto/README.md) | Cryptographic provider integration and TLS/DTLS |
 | [SCTP](sctp/README.md) | SCTP association, reliability and DTLS integration |
 
-This repository has one root CMake `project(SaltsCNet)`. Crypto, CNet and SCTP
-are modules assembled with `add_subdirectory()` under the same project version,
-presets and SDK export. Their library targets do not define separate projects;
-configure, build, test and install from the repository root.
+The root [Slate project](slate.json) builds, tests and installs Crypto, CNet
+and SCTP. Each module owns its targets and test registrations.
 
 SaltsCNet 0.1.15 adds public streaming Digest/HMAC, HKDF, AES-CBC/CTR,
 RSA-PSS salt/OAEP label controls, DER/PEM key export and bounded encrypted
 PKCS8 import/export. See the [Crypto API contracts](crypto/README.md#general-primitives-and-key-lifecycle).
-Consumers continue to link `Salts::Crypto`; backend targets and types stay private.
+The `salts_crypto` target keeps backend targets and types private.
 
 KCP transmission exhaustion is observable through `cnet_kcp_terminal_status` and
 `cnet_secure_kcp_terminal_status`. The additive `set_dead_link` entry points
@@ -43,10 +41,9 @@ git clone https://github.com/qigao/salts-cnet.git
 cd salts-cnet
 ```
 
-Start with [.env.example](.env.example), restore matching upstream SDKs and
-load your local `.env` into the parent shell. Follow the
-[build instructions](#build-and-test) for your compiler's CMake user preset.
-CMake does not load dotenv files or restore SDKs implicitly.
+Start with [.env.example](.env.example), restore ABI-matched upstream SDKs and
+follow [Build and test](#build-and-test). Slate reads the project-root .env.
+Process environment values take precedence.
 
 ## Salts ecosystem
 
@@ -55,27 +52,26 @@ CMake does not load dotenv files or restore SDKs implicitly.
 - [Salts CNet](https://github.com/qigao/salts-cnet): networking, TLS/DTLS and cryptography.
 - [SaltsUtils](https://github.com/qigao/salts-utils): templates, IDL/Schema, DataBind and language bindings.
 
-This repository was renamed from `salts-core`. The CMake project and installed
-package are `SaltsCNet`; existing `Salts::*` targets retain their names.
-Native socket operations belong to SaltsBase NativeIO; CNet owns connection
-and protocol policy.
+This repository was renamed from `salts-core`. Native socket operations
+belong to SaltsBase NativeIO. CNet owns connection and protocol policy.
 
 ## Upstream dependency versions
 
-Select the upstream SDK release through `VCPKG_CACHE_VERSION` in the parent
-environment (for example, by loading the local `.env`). Use the same version
-for the `VCPKG_CACHE_REPOSITORY_ROOT` checkout. Values contain the version
-without the `v` prefix; missing variables fail rather than choosing `latest`.
-The shared `resolve-release` entry point is required (not present in v0.1.2).
+The defaults are SaltsBase `0.1.12` and vcpkg-cache `0.1.9`. Select an exact
+profile from the [SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.12)
+and verify its size and SHA-256 against the release manifest. Unpack it with
+`slate fs unpack <archive.tar> <sdk-dir>` and set `SALTS_BASE_ROOT` to that
+directory. Match the target OS, architecture and compiler ABI.
 
-The per-triplet files in `cmake/dependencies/` are release descriptors. Their
-historical `.lock.json` suffix is retained; `source.kind=github-release`
-distinguishes them from generated literal URL/hash locks. Resolve the selected
-release into the build directory before restoring it:
+Use a vcpkg-cache checkout at `v$VCPKG_CACHE_VERSION` and restore its
+preinstalled SDK for the selected triplet. Set the version, checkout root and
+release metadata token in the process environment for the shared restore CLI.
+Get the triplet from [Platforms.json](slates/Platforms.json) and export it as
+`VCPKG_TARGET_TRIPLET` for these commands.
 
 ```sh
 python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" resolve-release \
-  "cmake/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
+  "slates/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
   --output-lock "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json"
 python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locked \
   "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
@@ -83,264 +79,82 @@ python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locke
   --payload vcpkg_installed
 ```
 
-Set `VCPKG_INSTALLED_DIR` to the reported root for the selected preset. The
-resolver requires the published asset's SHA-256 digest; the existing restore
-checks downloaded bytes and preserves immutable installations. Changing a
-version never overwrites an old SDK. CMake does not load `.env` or download
-the dependency SDK implicitly. Existing host-tool package locks remain exact.
-
-CI uses the same named repository Actions variables and selects local shared
-actions from the chosen infrastructure checkout. SaltsBase and SaltsCNet
-prepare jobs resolve once, then distribute generated locks and verified blobs
-to all matrix workers. Set the CI variables before enabling these changes;
-the selected infrastructure release must contain `resolve-release`.
-
-This keeps consumer version policy in the environment, asset digests in the
-upstream release, and generated restore locks in build inputs. Updating a
-release no longer requires editing a digest table for every platform. SDK
-manifests, compiler/ABI selection and product tests remain mandatory. To roll
-back, choose the previous exact release and restore into its own directory.
-
-`SALTS_BASE_VERSION` selects the SaltsBase release and must match the
-installed `SALTS_BASE_ROOT` exactly. CMake owns API compatibility constraints;
-CI validates the release manifest and successful producer.
-
-The current example selects SaltsBase 0.1.8 and vcpkg-cache 0.1.3. When
-upgrading, update the relevant nonsecret `.env` version and SDK-root fields
-together, preserving credentials and other machine settings. The infrastructure
-checkout must match its selected release; a dirty older checkout is not reset
-or overwritten. Restore into a version-specific directory and use the reported
-SDK root. After changing an SDK, compiler or triplet, configure explicitly with
-`cmake --fresh --preset <user-preset>` so cached dependency package locations
-cannot retain the previous installation. Normal builds do not clear caches.
-
-
-This checkout builds the `SaltsCNet` CMake project. It owns Crypto, CNet and
-SCTP. Installed consumers use `find_package(SaltsCNet CONFIG REQUIRED)`;
-configuration and export files live in `lib/cmake/SaltsCNet`.
-
-When upgrading from the former `SaltsCore` package, change package discovery
-to `SaltsCNet` and select the new SDK prefix. Link target names are unchanged:
-`Salts::Crypto`, `Salts::CNet`, `Salts::SCTPWire`, `Salts::SCTP` and
-`Salts::SCTPDTLS`. Runtime library filenames are unchanged.
-
-All module libraries and tests belong to this one root project. Its version
-identifies the SDK package; module libraries have no separate ABI version.
-The root owns language standards and extension modes. Targets retain public
-compile requirements, PIC, symbol visibility and platform constraints where
-needed. The selected vcpkg installation and triplet provide explicit paths for
-the directly used GmSSL, c-ares and KCP packages. CNet does not resolve Media's
-JPEG or libyuv dependencies; the SaltsBase package configuration must keep
-those lookups out of consumers that do not use Media.
-
-The foundation modules now belong to [SaltsBase](https://github.com/qigao/salts-base).
-They are consumed as an installed SDK; this repository does not rebuild or copy
-Core, NativeIO, ASN1, URI, TinyTest, Media or their implementations.
-
-| Module | Public targets | Tests and support files |
-| --- | --- | --- |
-| `crypto/` | `Salts::Crypto` | `crypto/tests/{algorithms,asn1,tls,x509}` |
-| `cnet/` | `Salts::CNet` | `cnet/tests/`, including owner, independent peers and static-owner fixtures |
-| `sctp/` | `Salts::SCTPWire`, `Salts::SCTP`, `Salts::SCTPDTLS` | `sctp/tests/`, including private engines, independent peers and secure DTLS tests |
-
-Each module adds its own test graph with `BUILD_TESTS`. `BUILD_BENCHMARK`
-selects the existing optional measurement cases and requires `BUILD_TESTS`.
-There is no root test aggregator or module-subset switch. Private SCTP engines
-are built only with their module's tests. The SCTP public headers are
-`<sctp_wire.h>`, `<sctp_session.h>` and `<sctp_dtls.h>`.
+Set `VCPKG_INSTALLED_DIR` to the restore receipt's `root`. Use version-specific
+SDK directories. The [CI prepare job](.github/workflows/ci.yml) resolves exact
+releases once, verifies SHA-256, and distributes the original archives and
+the infrastructure snapshot to the matrix jobs.
 
 ## Dependencies and ownership
 
-Set `SALTS_BASE_ROOT` to the released SDK selected by `SALTS_BASE_VERSION`. Configuration
-uses only that root and fails if the package or its required components are
-missing. Core thread, memory and IPC calls use SaltsBase's current public names
-and headers; no compatibility aliases or private source paths are added.
-CNet listener composition uses SaltsBase's installed `<native_io_accept.h>`.
-Socket creation, bind/listen, accept, readiness, address codecs, options,
-shutdown and close use `<native_io_socket.h>` / `<native_io_transport.h>`.
-CNet retains connection/protocol policy and adapts its existing public values;
-it contains no first-party native socket I/O implementation. The c-ares provider
-continues to own DNS protocol execution on the same progress owner.
+`third_party/module.json` imports SaltsBase Core from its `pkg.json`.
+NativeIO, Coroutine, ASN.1, SIMD, URI and TinyTest use the matching static
+archives. GmSSL, c-ares, KCP and SIMDe use the installed vcpkg triplet.
+Media and its JPEG/libyuv dependencies are outside this graph.
 
-The current SDK selection is
-[SaltsBase 0.1.8](https://github.com/qigao/salts-base/releases/tag/v0.1.8).
-CI consumes immutable published SDKs; local builds can extract the same archives
-into separate installation prefixes.
-
-`Salts::Crypto` is a shared library with private GmSSL and libecc implementations.
-Applications use `<crypto/symmetric.h>` for SHA/HMAC/PBKDF2, AES-GCM, AES key wrap,
-random bytes and legacy HTTP MD5, and `<crypto/key.h>` for copied immutable
-RSA/EC/EdDSA keys, PEM import, signatures and RSA-OAEP. Raw ECDSA and RFC 8032
-Ed25519/Ed448 operations have their own public headers. Buffers are borrowed
-for synchronous calls; imported keys are destroyed with `salts_crypto_key_destroy`
-after readers finish. Public headers document capacities, overlap and failure
-outputs. Backends and their native types are absent from the SDK interface.
-The required vcpkg `GmSSL::GmSSL` provider is `3.2.0#44`.
-Like SaltsBase, this checkout consumes the preinstalled SDK selected by
-`VCPKG_CACHE_VERSION` from [qigao/vcpkg-cache](https://github.com/qigao/vcpkg-cache/releases).
-Each supported triplet has an environment-selected descriptor in `cmake/dependencies/`.
-Resolve it as described above, then restore the generated lock;
-set `VCPKG_INSTALLED_DIR` to the reported payload root and select its exact
-`VCPKG_TARGET_TRIPLET`. For example, from this checkout:
-
-```powershell
-python "$env:VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locked build/dependencies/qigao-x64-windows-llvm-mingw.lock.json --destination build/dependencies/vcpkg-windows-x64 --payload vcpkg_installed
-```
-
-Use the printed `root` value as `VCPKG_INSTALLED_DIR`. The restore validates
-SHA-256, safely extracts the archive and records its provenance. This prefix
-supplies the directly used GmSSL, c-ares, KCP and SIMDe dependencies, along
-with SaltsBase's required native dependencies. `vcpkg.json` and
-`vcpkg-configuration.json` retain the dependency and
-source inventory; configure no longer runs a vcpkg resolver or builds ports.
-Missing packages fail configuration. Refreshing dependencies means reviewing
-and selecting an exact upstream release; there is no port-build fallback.
-
-This uses the same prebuilt dependency owner as SaltsBase instead of rebuilding
-an overlapping graph or depending on cache hits. It trades automatic manifest
-resolution for explicit SDK updates and requires matching compiler/ABI assets.
-Use a fresh configure when migrating from the previous toolchain model; do not
-reuse a cache that still selects `vcpkg.cmake`. Compiler selection is independent:
-LLVM-MinGW uses explicit target drivers, native LLVM uses `clang` from PATH,
-and Android uses CMake's NDK support.
-
-CNet remains the shared runtime owner of its linked Crypto/GmSSL implementation.
-Its library output name is `cnet`, without a version suffix (`cnet.dll` on
-Windows, `libcnet.so` on Linux, `libcnet.dylib` on macOS). This keeps it distinct
-from SaltsBase's `salts` library. Link through the
-existing `Salts::CNet` CMake target.
-SCTP stays provider-independent; the explicit `SCTPDTLS` target composes it with
-CNet. TLS verification, retained buffers, completion ownership, cancel/drain
-and exact mode semantics are preserved. See [Crypto coverage](crypto/docs/SHANGMI-COVERAGE.md)
-for the finite supported profiles and remaining qualification gates.
-
-JPEG and libyuv belong to SaltsBase Media and are not CNet dependencies.
-Loading SaltsBase for CNet must not discover either package.
-Runtime paths include the selected vcpkg prefix, SaltsBase's runtime and, for
-Windows llvm-mingw, the selected compiler's runtime directory.
-
-## Linux ARM64 SDK
-
-Linux ARM64 is built and tested natively on `ubuntu-24.04-arm` using the
-existing `llvm-native-release-user` configure/build/test/install presets.
-The matrix selects `arm64-linux` dependencies and the matching published
-`linux-clang-arm64` SaltsBase SDK. The complete CNet/Crypto/SCTP graph and
-formal CTest suite run before publishing `salts-cnet-<version>-linux-arm64.tar`.
-The archive is part of the same qualified release set and SHA-256 manifest
-as the other platforms; no cross-compiled test execution is claimed.
+`salts_crypto` privately links GmSSL and libecc. SCTP's wire and session
+libraries are provider-independent. `cnet_sctp_dtls` composes the session
+with CNet. See [Crypto coverage](crypto/docs/SHANGMI-COVERAGE.md) for qualified
+protocol profiles.
 
 ## Build and test
 
-Use the versioned `CMakeUserPresets.json`. Populate the required environment
-inputs from [.env.example](.env.example); CMake does not load `.env` itself.
-On Windows, enter the configured Visual Studio developer environment, or use
-`cmake/WithVs.cmd` after setting `VSDEVCMD_BAT`.
+Use [Slate 0.1.20](https://github.com/qigao/slates-build/releases/tag/v0.1.20),
+Ninja and pkgconf. Native interoperability tests use Go 1.26.10 or newer.
+The encrypted-credential fixture uses Python with `cryptography==46.0.3`.
 
-```powershell
-cmake/WithVs.cmd cmake --fresh --preset native-release-user
-cmake/WithVs.cmd cmake --build --preset native-release-user
-cmake/WithVs.cmd ctest --preset native-release-user --output-on-failure
-cmake/WithVs.cmd cmake --build --preset install-native-release-user
+For Windows x64 LLVM-MinGW, run from the repository root:
+
+```sh
+slate build --preset release --platform windows-x64 --compiler llvm-mingw
+slate test --preset tests --platform windows-x64 --compiler llvm-mingw
+slate run --preset release --platform windows-x64 --compiler llvm-mingw --target cnet_sctp_wire_example
+slate install --preset release --platform windows-x64 --compiler llvm-mingw --components runtime,dev --prefix out/stage \
+  --targets cnet salts_crypto cnet_sctp_wire cnet_sctp_session cnet_sctp_dtls
 ```
 
-POSIX LLVM uses `llvm-native-release-user`; existing sanitizer and Android
-profiles remain in the user presets. CI configures the complete graph, builds
-it without target filtering, and runs the formal tests through CTest. Android
-is build-only unless an explicit device runner is provided.
+Windows ARM64 uses `--platform windows-arm64` with its own SDKs. MSVC uses
+`release-msvc` and `tests-msvc` with `--compiler msvc` and `VSDEVCMD_BAT`.
+On Linux and macOS select the platform and compiler that produced the SDK.
+Android uses `--compiler clang` with `android-x64` or `android-arm64`
+and `ANDROID_NDK_TOOLCHAIN_DIR`.
 
-For `llvm-mingw-arm64-release-user`, supply
-`LLVM_MINGW_ARM64_SALTS_BASE_ROOT`, `LLVM_MINGW_ARM64_VCPKG_INSTALLED_DIR`,
-and `LLVM_MINGW_ARM64_INSTALL_PREFIX` in the parent environment. Both SDKs must
-target Windows ARM64; the preset selects `qigao-arm64-windows-llvm-mingw`
-and `aarch64-w64-mingw32` independently of native x64 settings. Restore the
-vcpkg SDK with `cmake/dependencies/qigao-arm64-windows-llvm-mingw.lock.json`.
-SaltsBase v0.1.8 has no Windows ARM64 release asset, so a matching SDK must be
-provided separately. After changing dependency roots, configure with
-`cmake/WithVs.cmd cmake --fresh --preset llvm-mingw-arm64-release-user`
-before building that same preset.
+Native CI builds the full graph and runs the formal Slate suite. Linux x64
+runs `asan-ubsan` with the ordinary Clang Base SDK and `tsan` with the
+instrumented Base SDK. Android cross-builds both targets and verifies that
+the installed ELF LOAD segments have at least 16 KiB alignment. See the
+[qualification matrix](.github/ci/sdk-matrix.json) for the exact profiles.
+Sanitizer SDKs are qualification artifacts.
 
-CI resolves the exact stable SaltsBase release selected by `SALTS_BASE_VERSION`.
-The independent `prepare` job resolves it once, checks the release API's
-manifest digest, and downloads the required SDKs from the canonical public
-release asset URLs. The matrix lives in `.github/ci/sdk-matrix.json` and is
-also the download plan: shared SDKs and dependency triplets are downloaded
-once through the vcpkg-cache helper and addressed by SHA-256. The compiler
-archive and exact infrastructure snapshot join the same prepared inputs.
+## Consume the installed SDK
 
-An Actions artifact distributes these original archives to all nine jobs.
-Qualification verifies the SaltsBase archive size/hash and safely extracts it;
-dependency/compiler restores use `QIGAO_PREPARED_INPUTS` for offline restoration.
-A missing or corrupt prepared blob fails rather than downloading another copy.
-The source release manifest retains producer-CI and commit provenance. This
-workflow-local distribution artifact carries released SDKs, not a build of
-moving SaltsBase master. Host tools and test-oracle setup keep their existing
-installation steps. This reduces duplicate source requests without adding
-workflow/job retries or alternate-source recovery. The released downloader's
-existing bounded transfer policy remains in effect; terminal failures stop preparation.
+Release archives export `cnet`, `salts_crypto`, `cnet_sctp_wire`,
+`cnet_sctp_session`, and `cnet_sctp_dtls`. Import an installed target from
+`share/slate/<target>/pkg.json` with the Slate `salts` package provider.
 
-Release 0.1.3 provides Windows x64 MSVC/LLVM-MinGW, Linux x64 and ARM64
-Clang/GCC, macOS ARM64, and Android arm64/x64 SDKs. It includes the public
-NativeIO socket/transport/accept headers and the retained startup repairs. Its Core headers use `<core/...>`, ASN1 uses
-`<asn1.h>` and `<asn1_value.h>`, and coroutine headers use `<salts/coro_*.h>`.
-Consumers use these public headers directly without draft-layout aliases.
-
-Core CI selects eleven production SDKs. Windows x64 and ARM64 use MSVC and
-LLVM-MinGW, Linux x64 and ARM64 use GCC and Clang, macOS ARM64 uses Clang,
-and Android x64 and ARM64 use the NDK. Each lane selects its exact Base
-manifest entry.
-ASan/UBSan additionally uses the ordinary Linux x64 Clang foundation and
-instruments this network graph; that does not qualify the prebuilt foundation
-under ASan/UBSan. TSan requires the matching `linux-clang-x64-tsan` SDK,
-published in SaltsBase 0.1.2, so its shared synchronization is instrumented too.
-The current matrix in `.github/ci/sdk-matrix.json` is authoritative. Publish
-only the seven ordinary platform SDK archives. GCC, ASan/UBSan and TSan
-remain qualification-only profiles; instrumented outputs are workflow
-artifacts, not downstream release dependencies. The existing CNet TSan job
-continues to use its pinned instrumented Base input for now. A downstream
-defect should be reported in the responsible GitHub repository with exact
-source, SDK versions, a reproducer and CI evidence; do not publish a
-sanitizer SDK solely to satisfy downstream CI.
-The historical v0.1.23 release includes a TSan archive; its published
-assets, manifest and tag remain immutable.
-
-Android links Core's own `libcnet.so` with explicit 16 KiB maximum/common
-page alignment, matching the Base 0.1.3 SDK. Both Android CI profiles install
-through their existing user presets and inspect every installed ELF LOAD
-segment for alignment of at least 16384 bytes. This checks SDK layout; Android
-device execution and full application packaging remain separate qualification.
-
-The historical fixed-tag `v0.1.002` eight-RID NuGet publisher has a broader
-packaging contract and is not qualified by this SDK matrix. It requires
-its own coordinated release migration; changing this CI scope does not create
-or replace a published package or tag.
-
-### Build and test with Slate
-
-Slate builds the `cnet` and `salts_crypto` shared libraries, the SCTP libraries,
-and their private dependencies. Set the compiler and ABI-matched vcpkg and
-SaltsBase SDK paths in `.env`. Shared-library exports use CNet and Crypto API
-headers on Windows and linker export filters on Unix. Crypto keeps the three
-curve adapter archive members linked so their API entries are exported.
-
-```powershell
-slate build --target cnet
-slate build --preset tests
-slate test --preset tests
-slate test --preset debug-mingw
-slate test --preset benchmark --label benchmark
-slate run --target cnet_sctp_wire_example
-slate install --targets cnet salts_crypto --components runtime,dev
+```json
+{
+  "name": "cnet",
+  "kind": "external",
+  "package": {
+    "provider": "salts",
+    "file": "${envPath:SALTS_CNET_ROOT}/share/slate/cnet/pkg.json"
+  }
+}
 ```
 
-The `tests` preset enables the Crypto and CNet memory-test hooks and selects
-the native and Go interoperability suites. The VS Code workspace uses this
-preset for its Slate tree. Go tests require Go on PATH. Use a Slate executable
-with external test and artifact-reference support. The `SaltsCNet` CMake package
-uses the CMake presets above.
+Declare `SALTS_CNET_ROOT` in the consumer's `slate.json` environment list and
+set it to the SDK prefix. Add `cnet` to the consuming target's dependencies.
+The archive includes the Base headers, link inputs and runtime files needed
+by these exports. Use that bundled runtime for the CNet dependency closure.
+The manifests resolve paths relative to the archive. Library filenames and
+public header paths remain stable.
+
+To roll back, select the preceding SaltsCNet release and its matching upstream
+SDKs in separate installation directories.
 
 ## WebSocket SIMD measurements
 
-CNet uses SaltsBase's public `<simd.h>` / `Salts::SIMD` to scan complete
+CNet uses SaltsBase's public `<simd.h>` to scan complete
 16-byte ASCII runs during strict UTF-8 validation. Pending continuation bytes,
 non-ASCII sequences and short tails retain the strict state machine. Loads stay
 inside the borrowed payload; no padding, ownership change, allocation, new ISA
@@ -354,9 +168,7 @@ with a synchronous memory sink. It includes validation, framing and copy;
 binary sends provide a same-copy control. It does not measure network throughput.
 
 ```powershell
-cmake/WithVs.cmd cmake --preset native-benchmark-user
-cmake/WithVs.cmd cmake --build --preset native-benchmark-user
-cmake/WithVs.cmd ctest --preset native-benchmark-user -R ^saltscore_websocket_utf8_benchmark$ -V
+slate test --preset benchmark --compiler llvm-mingw --filter saltscore_websocket_utf8_benchmark
 ```
 
 Measured on Windows x64 (AMD Ryzen 9 7940HX), LLVM-MinGW Clang 23.1.4 Release,
@@ -400,7 +212,7 @@ SaltsBase owners or install parallel compatibility implementations.
 ## Contributing
 
 Open an issue for bugs or design proposals. Keep pull requests focused and
-include reproduction steps and relevant CTest results. Follow
+include reproduction steps and relevant Slate test results. Follow
 [AGENTS.md](AGENTS.md), keep tests with their owning module, and update API
 documentation when behavior changes.
 

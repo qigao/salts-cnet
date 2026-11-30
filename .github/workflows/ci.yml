@@ -7,11 +7,9 @@ on:
       - "cnet/**"
       - "sctp/**"
       - "vendor/**"
-      - "CMakeLists.txt"
-      - "CMakeOptions.cmake"
-      - "CMake*Presets.json"
-      - "cmake/**"
-      - "presets/**"
+      - "slate.json"
+      - "slates/**"
+      - "third_party/**"
       - "vcpkg*.json"
       - ".env.example"
       - ".github/ci/**"
@@ -24,11 +22,9 @@ on:
       - "cnet/**"
       - "sctp/**"
       - "vendor/**"
-      - "CMakeLists.txt"
-      - "CMakeOptions.cmake"
-      - "CMake*Presets.json"
-      - "cmake/**"
-      - "presets/**"
+      - "slate.json"
+      - "slates/**"
+      - "third_party/**"
       - "vcpkg*.json"
       - ".env.example"
       - ".github/ci/**"
@@ -55,7 +51,8 @@ permissions:
 
 env:
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
-  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.11' }}
+  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.12' }}
+  SLATE_VERSION: '0.1.20'
 
 concurrency:
   group: saltscore-ci-${{ github.event.pull_request.number || github.ref }}
@@ -95,7 +92,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/ci-inputs/blobs
-          key: sdk-inputs-v2-${{ env.VCPKG_CACHE_VERSION }}-${{ steps.release.outputs.manifest_sha256 }}-${{ hashFiles('.github/ci/sdk-matrix.json', 'cmake/dependencies/*.lock.json', 'build/ci-infrastructure/vcpkg-cache/compiler-contracts/release-obfuscation.json') }}
+          key: sdk-inputs-v2-${{ env.VCPKG_CACHE_VERSION }}-${{ steps.release.outputs.manifest_sha256 }}-${{ hashFiles('.github/ci/sdk-matrix.json', 'slates/dependencies/*.lock.json', 'build/ci-infrastructure/vcpkg-cache/compiler-contracts/release-obfuscation.json') }}
       - name: Download the locked SDK and compiler inputs
         env:
           GH_TOKEN: ${{ secrets.VCPKG_CACHE_READ_TOKEN || github.token }}
@@ -121,10 +118,6 @@ jobs:
     name: ${{ matrix.compiler }} / ${{ matrix.rid }} / ${{ matrix.preset }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/build/ccache
-      CCACHE_MAXSIZE: 256MiB
-      CCACHE_COMPILERCHECK: content
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -139,28 +132,79 @@ jobs:
           name: ${{ needs.prepare.outputs.sdk_inputs }}
           path: build/ci-inputs
 
-      - name: Restore the released infrastructure snapshot
+      - name: Install Slate CLI from qigao/slates-build
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Path build/ci-infrastructure/vcpkg-cache -Force | Out-Null
-          $archive = [IO.Path]::GetFullPath('build/ci-inputs/infrastructure.tar')
-          Push-Location build/ci-infrastructure/vcpkg-cache
+          $ver = $env:SLATE_VERSION
+          if (-not $ver) { throw 'SLATE_VERSION is required' }
+          $slateRid = "$($env:RUNNER_OS.ToLowerInvariant())-$($env:RUNNER_ARCH.ToLowerInvariant())"
+          $ext = if ($IsWindows) { 'zip' } else { 'tar.gz' }
+          $archiveName = "slate-$ver-$slateRid.$ext"
+          $baseUrl = "https://github.com/qigao/slates-build/releases/download/v$ver"
+          $downloadDir = (New-Item -ItemType Directory -Path 'build/tools/slate' -Force).FullName
+          $sumsPath = Join-Path $downloadDir 'SHA256SUMS'
+          $archivePath = Join-Path $downloadDir $archiveName
+
+          $curl = if ($IsWindows) { 'curl.exe' } else { 'curl' }
+          & $curl -fsSL "$baseUrl/SHA256SUMS" -o $sumsPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          & $curl -fsSL "$baseUrl/$archiveName" -o $archivePath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $expectedHash = $null
+          foreach ($line in Get-Content -LiteralPath $sumsPath) {
+            if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?(.+?)\s*$' -and $Matches[2] -eq $archiveName) {
+              $expectedHash = $Matches[1].ToLowerInvariant()
+              break
+            }
+          }
+          if (-not $expectedHash) { throw "Missing checksum entry for $archiveName in SHA256SUMS" }
+          $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivePath).Hash.ToLowerInvariant()
+          if ($actualHash -ne $expectedHash) {
+            throw "SHA-256 mismatch for ${archiveName}: expected $expectedHash, got $actualHash"
+          }
+
+          Push-Location $downloadDir
           try {
-            & cmake -E tar xf $archive
+            & tar -xf $archivePath
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } finally { Pop-Location }
+          } finally {
+            Pop-Location
+          }
+
+          $slateBinDir = Join-Path $downloadDir "slate-$ver-$slateRid/bin"
+          $slateName = if ($IsWindows) { 'slate.exe' } else { 'slate' }
+          $slateExe = Join-Path $slateBinDir $slateName
+          if (-not (Test-Path -LiteralPath $slateExe -PathType Leaf)) {
+            throw "Extracted Slate binary not found at $slateExe"
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $slateBinDir -Encoding utf8
+          & $slateExe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Restore the released infrastructure snapshot
+        shell: pwsh
+        run: |
+          & slate fs unpack build/ci-inputs/infrastructure.tar build/ci-infrastructure/vcpkg-cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: ./build/ci-infrastructure/vcpkg-cache/.github/actions/setup-llvm-mingw
         if: matrix.compiler == 'llvm-mingw'
+        id: mingw
         env:
           QIGAO_PREPARED_INPUTS: ${{ github.workspace }}/build/ci-inputs
         with:
           target: ${{ matrix.target }}
 
-      - name: Install native ccache
-        id: ccache
-        uses: ./build/ci-infrastructure/vcpkg-cache/.github/actions/setup-ccache
+      - name: Select the installed LLVM-MinGW compiler
+        if: matrix.compiler == 'llvm-mingw'
+        shell: pwsh
+        env:
+          COMPILER_ROOT: ${{ steps.mingw.outputs.root }}
+        run: |
+          "LLVM_MINGW_ROOT=$($env:COMPILER_ROOT.Replace('\', '/'))" >> $env:GITHUB_ENV
 
       - uses: actions/setup-python@v5
         id: test-python
@@ -191,14 +235,12 @@ jobs:
             throw 'Prepared SaltsBase SDK archive size or SHA-256 mismatch'
           }
           $sdkRoot = Join-Path $env:RUNNER_TEMP "salts-base-sdk-$env:RID"
-          New-Item -ItemType Directory -Path $sdkRoot | Out-Null
-          $extract = @'
-          import sys, tarfile
-          with tarfile.open(sys.argv[1]) as archive:
-              archive.extractall(sys.argv[2], filter="data")
-          '@
-          $extract | python - $archive $sdkRoot
+          $sdkTar = Join-Path $env:RUNNER_TEMP "salts-base-$env:RID.tar"
+          Copy-Item -LiteralPath $archive -Destination $sdkTar
+          & slate fs unpack $sdkTar $sdkRoot
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $core = Get-Content -LiteralPath "$sdkRoot/share/slate/salts/pkg.json" -Raw | ConvertFrom-Json
+          if ($core.version -cne $env:SALTS_BASE_VERSION) { throw 'Restored SaltsBase package version mismatch' }
           "SALTS_BASE_ROOT=$($sdkRoot.Replace('\', '/'))" >> $env:GITHUB_ENV
           "SaltsBase $($manifest.version); source $($manifest.commit); SDK $profile; SHA-256 $($sdk.sha256)" >> $env:GITHUB_STEP_SUMMARY
 
@@ -222,7 +264,7 @@ jobs:
           "VCPKG_INSTALLED_DIR=$env:SDK_ROOT" >> $env:GITHUB_ENV
 
       - name: Locate Visual Studio developer environment
-        if: runner.os == 'Windows'
+        if: matrix.compiler == 'msvc'
         shell: pwsh
         run: |
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -231,126 +273,83 @@ jobs:
           $installation = & $vswhere -latest -products '*' -requires "Microsoft.VisualStudio.Component.VC.Tools.$tools" -property installationPath
           if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Visual Studio C++ tools are required' }
           "VSDEVCMD_BAT=$($installation.Replace('\', '/'))/Common7/Tools/VsDevCmd.bat" >> $env:GITHUB_ENV
-          "VSDEVCMD_ARCH=$arch" >> $env:GITHUB_ENV
 
       - uses: actions/setup-go@v5
+        if: matrix.tests != null
         with:
           go-version-file: cnet/tests/tickets/go.mod
           cache: false
 
       - name: Install formal TLS test fixture dependency
-        if: matrix.android_abi == ''
+        if: matrix.tests != null
         # Fixture-only dependency; native SDK architecture comes from the matrix.
         run: |
           python -m pip install --only-binary=:all: cryptography==46.0.3
 
-      # Local launchers and other CI systems supply these same preset inputs.
-      - name: Set platform preset inputs
+      - name: Install Linux build and development packages
+        if: runner.os == 'Linux'
         shell: bash
-        env:
-          RID: ${{ matrix.rid }}
-          TARGET_TRIPLET: ${{ matrix.triplet }}
-          COMPILER: ${{ matrix.compiler }}
-          ANDROID_ABI: ${{ matrix.android_abi }}
         run: |
           set -euo pipefail
-          {
-            if [[ "$RID" == android-* ]]; then
-              echo "ANDROID_TARGET_TRIPLET=$TARGET_TRIPLET"
-              echo "SALTSCORE_ANDROID_ABI=$ANDROID_ABI"
-              echo "ANDROID_INSTALL_PREFIX=$GITHUB_WORKSPACE/package/sdk/$RID"
-            elif [[ "$COMPILER" == msvc ]]; then
-              echo "MSVC_TARGET_TRIPLET=$TARGET_TRIPLET"
-              echo "MSVC_INSTALL_PREFIX=$GITHUB_WORKSPACE/package/sdk/$RID"
-            elif [[ "$COMPILER" == gcc ]]; then
-              echo "GCC_C_COMPILER=gcc"
-              echo "GCC_CXX_COMPILER=g++"
-              echo "GCC_TARGET_TRIPLET=$TARGET_TRIPLET"
-              echo "GCC_INSTALL_PREFIX=$GITHUB_WORKSPACE/package/sdk/$RID"
-            elif [[ "$COMPILER" == llvm-mingw ]]; then
-              echo "LLVM_MINGW_TARGET=${{ matrix.target == 'arm64' && 'aarch64-w64-mingw32' || 'x86_64-w64-mingw32' }}"
-              echo "VCPKG_TARGET_TRIPLET=$TARGET_TRIPLET"
-              echo "INSTALL_PREFIX=$GITHUB_WORKSPACE/package/sdk/$RID"
-            else
-              echo "LLVM_NATIVE_TARGET_TRIPLET=$TARGET_TRIPLET"
-              echo "LLVM_NATIVE_INSTALL_PREFIX=$GITHUB_WORKSPACE/package/sdk/$RID"
-            fi
-          } >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install --yes ninja-build pkgconf clang llvm
 
-      - name: Restore compiler cache
-        id: compiler-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ccache-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.rid }}-${{ matrix.preset }}-${{ hashFiles('cmake/dependencies/*.json', 'presets/**/*.json') }}-${{ github.sha }}
-          restore-keys: |
-            ccache-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.rid }}-${{ matrix.preset }}-${{ hashFiles('cmake/dependencies/*.json', 'presets/**/*.json') }}-
-
-      - name: Start compiler cache statistics
+      - name: Install macOS build tools
+        if: runner.os == 'macOS'
         shell: bash
         run: |
-          ccache --version
-          ccache --zero-stats
+          set -euo pipefail
+          brew install ninja pkgconf llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
 
-      - name: Configure full graph
+      - name: Install Windows build tools
+        if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
         run: |
-          if ($IsWindows) {
-            & cmake/WithVs.cmd cmake --preset "${{ matrix.preset }}"
-          } else {
-            & cmake --preset "${{ matrix.preset }}"
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
+            choco install ninja --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          $version = '3.0.10'
+          choco install pkgconf --version $version --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $directory = Join-Path $env:ProgramFiles "pkgconf-$version"
+          & (Join-Path $directory 'pkgconf.exe') --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $directory >> $env:GITHUB_PATH
+
+      - name: Select Android NDK
+        if: startsWith(matrix.platform, 'android-')
+        shell: pwsh
+        run: |
+          Get-Content -LiteralPath (Join-Path $env:ANDROID_NDK_HOME 'source.properties')
+          $toolchain = Join-Path $env:ANDROID_NDK_HOME 'toolchains/llvm/prebuilt/linux-x86_64'
+          "ANDROID_NDK_TOOLCHAIN_DIR=$toolchain" >> $env:GITHUB_ENV
+
+      - name: Build and test the full native graph
+        if: matrix.tests != null
+        shell: pwsh
+        run: |
+          $selectors = @('--preset', '${{ matrix.tests }}', '--platform', '${{ matrix.platform }}',
+                         '--compiler', '${{ matrix.compiler }}', '--build-dir', 'build/slate-tests')
+          & slate build @selectors
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & slate test @selectors
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build full graph
-        id: build
+      - name: Build and install the qualified SDK
         shell: pwsh
         run: |
-          if ($IsWindows) {
-            & cmake/WithVs.cmd cmake --build --preset "${{ matrix.preset }}"
-          } else {
-            & cmake --build --preset "${{ matrix.preset }}"
-          }
+          $selectors = @('--preset', '${{ matrix.preset }}', '--platform', '${{ matrix.platform }}',
+                         '--compiler', '${{ matrix.compiler }}', '--build-dir', 'build/slate-sdk')
+          & slate build @selectors
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Report compiler cache statistics
-        if: always() && steps.build.outcome != 'skipped' && steps.build.outcome != ''
-        shell: bash
-        run: ccache --show-stats --verbose
-
-      - name: Run formal CTest suite
-        if: matrix.android_abi == ''
-        shell: pwsh
-        run: |
-          if ($IsWindows) {
-            & cmake/WithVs.cmd ctest --preset "${{ matrix.preset }}"
-          } else {
-            & ctest --preset "${{ matrix.preset }}"
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Save compiler cache
-        if: success() && steps.compiler-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
-
-      - name: Install release SDK
-        shell: pwsh
-        run: |
-          if ($IsWindows) {
-            & cmake/WithVs.cmd cmake --build --preset "install-${{ matrix.preset }}"
-          } else {
-            & cmake --build --preset "install-${{ matrix.preset }}"
-          }
+          $targets = @('cnet', 'salts_crypto', 'cnet_sctp_wire', 'cnet_sctp_session', 'cnet_sctp_dtls')
+          & slate install @selectors --components runtime,dev --prefix 'package/sdk/${{ matrix.rid }}' --targets @targets
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify installed Android ELF load alignment
-        if: matrix.android_abi != ''
+        if: startsWith(matrix.platform, 'android-')
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -372,14 +371,15 @@ jobs:
         shell: pwsh
         run: |
           $prefix = [IO.Path]::GetFullPath('package/sdk/${{ matrix.rid }}')
-          $version = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'version-semver'
+          $version = (Get-Content slate.json -Raw | ConvertFrom-Json).version
           @{schema=1; version=$version; source=$env:GITHUB_SHA; profile='${{ matrix.rid }}';
             triplet='${{ matrix.triplet }}'; compiler='${{ matrix.compiler }}';
             preset='${{ matrix.preset }}'; base_version=$env:SALTS_BASE_VERSION;
-            cache_version=$env:VCPKG_CACHE_VERSION; native_tests=('${{ matrix.android_abi }}' -eq '')} |
+            cache_version=$env:VCPKG_CACHE_VERSION; native_tests=('${{ matrix.tests }}' -ne '')} |
             ConvertTo-Json | Set-Content "$prefix/salts-cnet-sdk-manifest.json" -Encoding utf8
           $archive = [IO.Path]::GetFullPath('build/salts-cnet-sdk.tar')
-          tar cf $archive -C $prefix .
+          $entries = @(Get-ChildItem -LiteralPath $prefix -Force -Name | Sort-Object)
+          & slate fs pack -C $prefix $archive @entries
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
@@ -431,7 +431,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["version-semver"])')
+          version=$(python3 -c 'import json; print(json.load(open("slate.json"))["version"])')
           tag=v$version
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test -z "$(git tag -l "$tag")"

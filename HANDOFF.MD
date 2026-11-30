@@ -244,3 +244,27 @@
   Flowie, EMQX TCP/TLS/WS/WSS and TLS request-response all passed. HiveMQ DNS
   resolution failed before TCP/TLS on this machine. Flowie's original DLL and
   all temporary runtime DLLs were restored or removed after validation.
+
+## Slate SDK and CI migration
+
+- SaltsBase 0.1.12 supplies the Core package metadata. TinyTest, NativeIO,
+  Coroutine, ASN.1, URI and SIMD use archives from that release. LLVM-MinGW
+  and Android toolchains stage the C++ runtime from the Base SDK so both
+  runtime declarations refer to the same files.
+- Slate 0.1.20 invokes archivers with response files. Use GNU `ar` with GCC
+  and `llvm-ar` with Apple Clang. GCC's `gcc-ar` wrapper and Apple's system
+  `ar` rejected these files in hosted qualification.
+- The staged SDK includes the Base headers and public link inputs used by
+  the five package exports. The release assembler opens every archive and
+  checks its manifests and referenced paths. Published profile names and
+  qualification-only sanitizer profiles stay the same.
+- MSVC test builds need the TinyTest unused-parameter diagnostic suppression
+  and `advapi32` for the GmSSL static random provider. On Windows x64,
+  LLVM-MinGW and MSVC each passed all 102 test targets. Both toolchains
+  built and installed the Release SDK using SaltsBase 0.1.12 and
+  vcpkg-cache 0.1.9.
+- On MSVC ARM64, SIMDe's SSE fence needs the C11 memory-order declarations.
+  The Reed integration includes `<stdatomic.h>` before the SIMDe SSE header.
+- The encrypted-credential Go suite uses its own 300 s timeout. The
+  previous 150 s budget expired during the maximum-iteration fixtures
+  in the Windows qualification. The completed run exercised those fixtures.

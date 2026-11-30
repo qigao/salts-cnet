@@ -160,9 +160,9 @@
       "runtimeDeps": ["cnet_tls_ca_san_test"],
       "test": {
         "tool": "go",
-        "args": ["./e2e", "-timeout=150s", "-run", "^TestEncryptedCredentials$", "-args", "-native", "${artifact:cnet_tls_ca_san_test}"],
+        "args": ["./e2e", "-timeout=300s", "-run", "^TestEncryptedCredentials$", "-args", "-native", "${artifact:cnet_tls_ca_san_test}"],
         "workingDirectory": "$root/cnet/tests/independent/tls",
-        "timeout": 180,
+        "timeout": 330,
         "environment": ["CGO_ENABLED=0", "GOWORK=off"],
         "labels": ["cnet", "interop"]
       }

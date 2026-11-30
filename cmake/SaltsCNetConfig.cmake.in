@@ -1,6 +1,0 @@
-@PACKAGE_INIT@
-include_guard()
-include(CMakeFindDependencyMacro)
-find_dependency(Threads)
-include("${CMAKE_CURRENT_LIST_DIR}/SaltsCNetTargets.cmake")
-set(SaltsCNet_LEGACY_SNMP_CRYPTO TRUE)

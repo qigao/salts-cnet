@@ -1,27 +1,23 @@
 # Experimental CNet SCTP - pure C11
 
-SCTP exposes `Salts::SCTP` from the root SaltsCNet graph. Its bounded opaque
+SCTP exposes `cnet_sctp_session` from the root SaltsCNet graph. Its bounded opaque
 Session and private protocol tests are independent of a TLS provider.
-`Salts::SCTPDTLS` adds a bounded bridge to the production GmSSL-backed CNet
+`cnet_sctp_dtls` adds a bounded bridge to the production GmSSL-backed CNet
 DTLS owner. Its local Windows qualification is described below; broader platform
 and browser qualification remains open in
 [#188](https://github.com/qigao/salts-core/issues/188).
 
 ## Build and test
 
-Use the root project and its versioned presets:
+Use the [root Slate project](../README.md#build-and-test).
 
 ```sh
-cmake --preset native-release-user
-cmake --build --preset native-release-user
-ctest --preset native-release-user
+slate build --preset release
+slate test --preset tests --label sctp
 ```
 
-On native Linux, `CNET_SCTP_TEST_PION_ORACLE=ON` adds the existing Pion UDP
-peer and two formal CTests to that same graph. Go is required when requested;
-missing tools fail configuration. CI enables these cases on Linux x64.
-The Go peer uses the pinned module graph with `-mod=readonly` and disables
-cgo. No installed-consumer project is required.
+Native Linux includes the module-owned POSIX tests. The independent Go peer
+uses its pinned module graph with `-mod=readonly` and disables cgo.
 
 The secure DTLS peer requires Go 1.26.10 or newer; the existing CI Go setup
 reads the same patch floor from `tests/independent/shangmi/go.mod`. Go
@@ -55,8 +51,8 @@ their platform OpenSSL implementation is not linked into Salts targets.
 
 ## CNet DTLS bridge
 
-Include `<sctp_dtls.h>` and link `Salts::SCTPDTLS` for the C11 bridge.
-Keep `Salts::SCTP` alone for a provider-independent Session. The bridge borrows
+Include `<sctp_dtls.h>` and link `cnet_sctp_dtls` for the C11 bridge.
+Keep `cnet_sctp_session` alone for a provider-independent Session. The bridge borrows
 one existing DTLS owner and one Session on the same fixed Owner. Initialize
 only after DTLS READY, using `cnet_dtls_get_info().binding` as Session's exact
 `peer_binding`. DTLS, Session and provider context must outlive bridge destroy.
@@ -111,7 +107,7 @@ then destroy bridge, Session and finally the drained DTLS owner. The borrowed
 datagram/listener/backend remain the host's responsibility. Replacing DTLS under
 a live bridge is invalid; generation checks refuse old Session traffic.
 
-The module-owned formal CTest `saltscore.sctp_dtls_native` uses the
+The module-owned formal Slate test `saltscore.sctp_dtls_native` uses the
 [native host](tests/dtls_native_peer.c) and [independent Pion peer](tests/secure/dtls_test.go).
 Ten scenarios cover both native roles, ordinary/external NativeIO, one/four/
 eight peers, mixed authentication failure/cancel and eight healthy clients.
@@ -120,12 +116,12 @@ messages, with separate cumulative ACK receipts. One-slot bridge pressure and
 two encrypted records in one actual datagram exercise non-consuming delivery.
 The shared backend neighbor survives teardown. This local Windows IOCP/IPv4
 evidence does not qualify throughput, encrypted packet-loss recovery, browsers,
-other operating systems or sanitizers. It is part of the normal build/CTest
+other operating systems or sanitizers. It is part of the normal build/test
 graph, not a replacement standalone validation project.
 
 ## Installed opaque Session: bounded messages
 
-The experimental `Salts::SCTP` target
+The experimental `cnet_sctp_session` target
 exposes an opaque Owner-only handle. Its immediate
 `cnet_sctp_session_send()` emits one SCTP DATA/I-DATA packet and returns
 `CAPACITY` without accepting a multi-fragment message. For payloads up to
@@ -325,23 +321,6 @@ replace usrsctp in TurboMedia or qualify a six-RID release.
 - **Opaque Owner-scoped ULP transaction:** installed `CNetSctpPrototype::Session` exposes a C11-only incomplete type plus create/start/input/advance/deadline/open/send/close/poll/stop/drain/destroy operations. Its versioned creation structure retains only explicit Owner, entropy, MAC and opaque DTLS-generation callbacks/context; no internal layout or provider type crosses the ABI. Local OPEN commits DCEP state only if reliable ordered PPID-50 DATA admission succeeds; peer ACK backpressure, exact-generation reset/reuse and exactly-once partial-reliability abandonment remain bounded Owner-pulled events. The independently built installed consumer creates two opaque sessions and proves handshake, DCEP OPEN/ACK, binary DATA and ordered teardown. This is an experimental standalone package, not yet a `Salts::CNet` production ABI, DTLS ComponentPlugin lease integration, or cutover approval.
 
 Every protocol entry point is synchronous and requires caller-provided Owner admission. No worker, independent UDP endpoint, process-global timer, retained external packet view, automatic application retry or raw runtime-object persistence was added.
-
-## Optional real GmSSL cookie-MAC qualification
-
-The regular C11 package/test build has **no GmSSL dependency**. The gated
-`-DCNET_SCTP_TEST_GMSSL=ON` option builds only the private test target
-`cnet_sctp_gmssl_mac_test`, using `find_package(GmSSL CONFIG REQUIRED)`;
-it never exports the adapter into `CNetSctpPrototype::Wire`.
-
-GitHub Actions [CNet SCTP C11 workflow](https://github.com/qigao/salts/actions/workflows/cnet-sctp-c11.yml)
-pins `setup-vcpkg-cache` to SHA `d4afc8cd2f5ed3585c1e26469e379a087ce9ecf3`,
-the GmSSL registry to `1f9d46f66436e3ce74677f393c25e72c008e0fc7`,
-and the vcpkg baseline to `b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01`.
-The observed Linux binary was `gmssl:x64-linux@3.2.0#9` (Apache-2.0).
-It runs source-instrumented ASan/UBSan tests separately from a **clean Release**
-installed C11 consumer and checks that GmSSL/Association internals do not ship.
-A real MAC test is not a certification of the full association or its key/owner
-lifetime under concurrent cancellation.
 
 ## Gaps that block production
 

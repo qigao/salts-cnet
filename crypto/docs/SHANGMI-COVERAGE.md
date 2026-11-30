@@ -2836,8 +2836,7 @@ v0.1.1 and vcpkg-cache v0.1.2. The three selected formal CTests (standard
 resumption, ShangMi resumption and TLS CA/SAN) passed on each compiler. After
 the final expiry-gate/terminal-state assertions, the two affected resumption
 CTests passed in 29.78 seconds and 29.99 seconds respectively. Reproduce with
-the corresponding build preset and `ctest --preset <preset> -R
-'session_resumption$' --output-on-failure`. Hosted cross-platform/sanitizer
+the matching Slate test preset with `--filter session_resumption`. Hosted cross-platform/sanitizer
 qualification is separate from these local results.
 
 ## GmSSL validity diagnostic qualification (2026-11-10)
@@ -2908,7 +2907,6 @@ With released SaltsBase/vcpkg-cache 0.1.3, the complete `native-release-user`
 graph built successfully on Windows x64 LLVM-MinGW. Its three existing DTLS
 CTests (C++17 headers, CNet native DTLS and SCTP/DTLS native composition) passed
 in 23.73 seconds; the adjacent TLS PKIX name-constraint CTest passed in 1.17
-seconds. Reproduce with `cmake/WithVs.cmd cmake --build --preset
-native-release-user`, then the same test preset with `-R
-'^saltscore[.].*dtls'` and separately `-R 'name_constraints$'`. Hosted CI and
+seconds. Reproduce with the matching Slate test preset and `--filter dtls`,
+then `--filter name_constraints`. Hosted CI and
 Android device execution are separate evidence; #188/#219 remain open.
