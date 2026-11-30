@@ -1,5 +1,6 @@
 #include "gf256.h"
 
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 

@@ -260,9 +260,11 @@
   qualification-only sanitizer profiles stay the same.
 - MSVC test builds need the TinyTest unused-parameter diagnostic suppression
   and `advapi32` for the GmSSL static random provider. On Windows x64,
-  the LLVM-MinGW suite passed all 102 targets. MSVC built the full test
-  graph and passed all 18 SCTP targets. Both toolchains built and installed
-  the Release SDK using SaltsBase 0.1.12 and vcpkg-cache 0.1.9.
+  LLVM-MinGW and MSVC each passed all 102 test targets. Both toolchains
+  built and installed the Release SDK using SaltsBase 0.1.12 and
+  vcpkg-cache 0.1.9.
+- On MSVC ARM64, SIMDe's SSE fence needs the C11 memory-order declarations.
+  The Reed integration includes `<stdatomic.h>` before the SIMDe SSE header.
 - The encrypted-credential Go suite uses its own 300 s timeout. The
   previous 150 s budget expired during the maximum-iteration fixtures
   in the Windows qualification. The completed run exercised those fixtures.
