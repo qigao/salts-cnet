@@ -265,11 +265,11 @@
         ],
         "deps": [
           "saltscore_wsparser",
-          "saltsbase_core",
-          "saltsbase_native_io",
-          "saltsbase_uri",
-          "saltsbase_simd",
-          "saltsbase_asn1",
+          "salts",
+          "native_io",
+          "uri_parser",
+          "simd",
+          "asn1",
           "salts_crypto",
           "monocypher",
           "reed",
@@ -350,8 +350,8 @@
           "."
         ],
         "deps": [
-          "saltsbase_core",
-          "saltsbase_native_io",
+          "salts",
+          "native_io",
           "salts_crypto"
         ],
         "defines": {
@@ -431,9 +431,9 @@
         "deps": [
           "cnet_crypto_legacy_owner",
           "cnet_crypto_qualification",
-          "saltsbase_core",
+          "salts",
           "salts_crypto",
-          "saltsbase_native_io",
+          "native_io",
           "saltsbase_tinytest"
         ],
         "includeDirs": [
@@ -549,8 +549,8 @@
         ],
         "deps": [
           "cnet_crypto_qualification",
-          "saltsbase_core",
-          "saltsbase_native_io",
+          "salts",
+          "native_io",
           "salts_crypto"
         ],
         "defines": {
@@ -652,7 +652,7 @@
       },
       "private": {
         "deps": [
-          "saltsbase_core"
+          "salts"
         ],
         "defines": {
           "main": "cnet_m6_legacy_main"
@@ -690,7 +690,7 @@
       "private": {
         "deps": [
           "cnet_m6_legacy_loader",
-          "saltsbase_core",
+          "salts",
           "saltsbase_tinytest"
         ]
       },
@@ -736,7 +736,7 @@
       "private": {
         "deps": [
           "cnet_crypto_m6_shared",
-          "saltsbase_core"
+          "salts"
         ]
       },
       "variants": [
@@ -771,7 +771,7 @@
       "private": {
         "deps": [
           "cnet_crypto_m6_shared",
-          "saltsbase_core"
+          "salts"
         ]
       },
       "variants": [

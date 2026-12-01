@@ -22,7 +22,6 @@
         ]
       },
       "install": {
-        "exportTarget": true,
         "headers": [{ "from": "include", "to": "include" }]
       },
       "options": {
@@ -56,7 +55,6 @@
         ]
       },
       "install": {
-        "exportTarget": true,
         "headers": [{ "from": "include", "to": "include" }]
       },
       "options": {
@@ -85,7 +83,6 @@
         ]
       },
       "install": {
-        "exportTarget": true,
         "headers": [{ "from": "include", "to": "include" }]
       },
       "options": {

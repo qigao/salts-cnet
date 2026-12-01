@@ -1,0 +1,15 @@
+{
+  "name": "saltsbase_tinytest",
+  "kind": "external",
+  "testOnly": true,
+  "package": {
+    "provider": "salts",
+    "file": "${envPath:SALTS_BASE_ROOT}/share/slate/tinytest/pkg.json"
+  },
+  "variants": [
+    {
+      "when": { "driver": "msvc" },
+      "public": { "flags": ["/wd4100"] }
+    }
+  ]
+}

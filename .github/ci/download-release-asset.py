@@ -10,10 +10,11 @@ parser.add_argument("url")
 parser.add_argument("sha256")
 parser.add_argument("size", type=int)
 parser.add_argument("destination", type=Path)
+parser.add_argument("--infrastructure", type=Path, required=True)
 args = parser.parse_args()
 
 spec = importlib.util.spec_from_file_location(
-    "tool_download", "build/ci-infrastructure/vcpkg-cache/scripts/setup-compiler-toolchain.py")
+    "tool_download", args.infrastructure / "scripts/setup-compiler-toolchain.py")
 downloads = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(downloads)
 if not re.fullmatch(r"[0-9a-f]{64}", args.sha256) or not 0 < args.size <= downloads.MAX_ARCHIVE:

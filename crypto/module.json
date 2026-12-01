@@ -3,6 +3,79 @@
     "tests/module.json"
   ],
   "targets": {
+    "gmssl": {
+      "kind": "prebuilt",
+      "public": {
+        "requiredIncludeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "ENABLE_TLS": null,
+          "ENABLE_SECP256R1": null,
+          "ENABLE_SECP384R1": null,
+          "ENABLE_SHA1": null,
+          "ENABLE_SHA2": null,
+          "ENABLE_AES": null,
+          "ENABLE_SM9": null,
+          "ENABLE_ZUC": null,
+          "ENABLE_CMS": null,
+          "ENABLE_SM4_ECB": null,
+          "ENABLE_SM4_OFB": null,
+          "ENABLE_SM4_CFB": null,
+          "ENABLE_SM4_CCM": null,
+          "ENABLE_SM4_XTS": null,
+          "ENABLE_SM4_CBC_MAC": null
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "public": {
+            "libs": [
+              "$vcpkgConfig/lib/libgmssl.a"
+            ]
+          }
+        },
+        {
+          "when": {
+            "driver": "msvc"
+          },
+          "public": {
+            "libs": [
+              "$vcpkgConfig/lib/gmssl.lib"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "windows"
+          },
+          "public": {
+            "libs": [
+              "ws2_32",
+              "advapi32"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "public": {
+            "linkFlags": [
+              "-framework",
+              "Security"
+            ]
+          }
+        }
+      ]
+    },
     "salts_crypto": {
       "kind": "shared",
       "sources": {
@@ -57,7 +130,7 @@
           "include"
         ],
         "deps": [
-          "saltsbase_asn1"
+          "asn1"
         ]
       },
       "private": {
@@ -254,7 +327,6 @@
         }
       ],
       "install": {
-        "exportTarget": true,
         "assets": [
           {
             "from": "../vendor/libecc/LICENSE",
@@ -295,7 +367,7 @@
         ],
         "deps": [
           "gmssl",
-          "saltsbase_asn1",
+          "asn1",
           "crypto_libecc"
         ],
         "defines": {

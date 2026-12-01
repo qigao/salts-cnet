@@ -6,7 +6,7 @@
         "files": ["sm2_x509.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1"]
       },
       "test": {
         "name": "crypto.x509.sm2_signatures",
@@ -73,7 +73,7 @@
         "files": ["test_x509_der.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1"],
+        "deps": ["salts_crypto", "asn1"],
         "defines": {
           "main": "crypto_x509_real_legacy_entry",
           "CRYPTO_X509_TEST_P256_PEM": "\"$root/crypto/tests/fixtures/p256-leaf-sha384.pem\"",
@@ -102,7 +102,7 @@
         "files": ["test_saltsnet_x509_der.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1"],
+        "deps": ["salts_crypto", "asn1"],
         "defines": {
           "main": "crypto_x509_saltsnet_legacy_entry"
         }

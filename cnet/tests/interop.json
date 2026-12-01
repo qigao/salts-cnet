@@ -548,7 +548,7 @@
         "files": ["dtls_native_peer.c"]
       },
       "private": {
-        "deps": ["cnet", "saltsbase_native_io", "saltsbase_coroutine", "saltsbase_core"],
+        "deps": ["cnet", "native_io", "coroutine", "salts"],
         "includeDirs": ["../include", "../../crypto/include"]
       }
     },
@@ -563,7 +563,7 @@
         "files": ["tls_server_tickets.c"]
       },
       "private": {
-        "deps": ["cnet", "salts_crypto", "saltsbase_tinytest", "saltsbase_asn1", "saltsbase_simd", "saltsbase_native_io", "saltsbase_coroutine", "saltsbase_core"],
+        "deps": ["cnet", "salts_crypto", "saltsbase_tinytest", "asn1", "simd", "native_io", "coroutine", "salts"],
         "includeDirs": ["../include", "../../crypto/include"]
       },
       "variants": [
@@ -588,7 +588,7 @@
         "files": ["runtime_loaded_plugin.c"]
       },
       "private": {
-        "deps": ["cnet", "saltsbase_native_io", "saltsbase_coroutine", "saltsbase_core"],
+        "deps": ["cnet", "native_io", "coroutine", "salts"],
         "includeDirs": ["../include", "../../crypto/include"]
       }
     },
@@ -603,7 +603,7 @@
         "files": ["runtime_loaded_plugin.c"]
       },
       "private": {
-        "deps": ["cnet", "saltsbase_native_io", "saltsbase_coroutine", "saltsbase_core"],
+        "deps": ["cnet", "native_io", "coroutine", "salts"],
         "includeDirs": ["../include", "../../crypto/include"]
       }
     },
@@ -618,7 +618,7 @@
         "files": ["test_runtime_plugins.c"]
       },
       "private": {
-        "deps": ["saltsbase_core", "saltsbase_tinytest"]
+        "deps": ["salts", "saltsbase_tinytest"]
       },
       "variants": [
         {

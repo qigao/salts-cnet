@@ -39,8 +39,8 @@
         "deps": [
           "salts_crypto",
           "saltsbase_tinytest",
-          "saltsbase_core",
-          "saltsbase_native_io",
+          "salts",
+          "native_io",
           "gmssl"
         ],
         "includeDirs": [

@@ -1,5 +1,65 @@
 {
   "tools": {
+    "python": {
+      "program": "python3",
+      "variants": [
+        {
+          "when": { "os": "windows" },
+          "program": "python"
+        }
+      ]
+    },
+    "vcpkg-sync": {
+      "description": "Restore the selected vcpkg-cache SDK from its locked release asset",
+      "steps": [
+        {
+          "program": "git",
+          "args": [
+            "-C", "${envPath:VCPKG_CACHE_REPOSITORY_ROOT}",
+            "--git-dir=.git", "--work-tree=.",
+            "describe", "--tags", "--exact-match", "--match", "v${env:VCPKG_CACHE_VERSION}", "HEAD"
+          ]
+        },
+        {
+          "program": "git",
+          "args": [
+            "-C", "${envPath:VCPKG_CACHE_REPOSITORY_ROOT}",
+            "--git-dir=.git", "--work-tree=.",
+            "diff", "--stat", "--exit-code", "HEAD", "--"
+          ]
+        },
+        {
+          "tool": "python",
+          "env": { "VCPKG_CACHE_VERSION": "${env:VCPKG_CACHE_VERSION}" },
+          "args": [
+            "${envPath:VCPKG_CACHE_REPOSITORY_ROOT}/scripts/restore-native-dependency.py",
+            "resolve-release", "$root/slates/dependencies/${env:VCPKG_TARGET_TRIPLET}.lock.json",
+            "--output-lock", "$root/build/dependencies/${env:VCPKG_TARGET_TRIPLET}-${env:VCPKG_CACHE_VERSION}.lock.json"
+          ]
+        },
+        {
+          "tool": "python",
+          "args": [
+            "${envPath:VCPKG_CACHE_REPOSITORY_ROOT}/scripts/restore-native-dependency.py",
+            "locked", "$root/build/dependencies/${env:VCPKG_TARGET_TRIPLET}-${env:VCPKG_CACHE_VERSION}.lock.json",
+            "--destination", "$root/build/dependencies/${env:VCPKG_TARGET_TRIPLET}-${env:VCPKG_CACHE_VERSION}",
+            "--payload", "vcpkg_installed", "--reuse"
+          ]
+        }
+      ]
+    },
+    "salts-base-sync": {
+      "description": "Download and unpack the selected SaltsBase release SDK",
+      "program": "pwsh",
+      "env": {
+        "SALTS_BASE_VERSION": "${env:SALTS_BASE_VERSION}",
+        "VCPKG_CACHE_REPOSITORY_ROOT": "${envPath:VCPKG_CACHE_REPOSITORY_ROOT}"
+      },
+      "args": [
+        "-NoProfile", "-File", "$root/.github/ci/prepare-sdk-inputs.ps1",
+        "-SdkPlatform", "${env:SALTS_BASE_PLATFORM}"
+      ]
+    },
     "go": {
       "program": "go",
       "args": [

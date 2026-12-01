@@ -3,6 +3,48 @@
     "tests/module.json"
   ],
   "targets": {
+    "c-ares": {
+      "kind": "external",
+      "package": {
+        "provider": "vcpkg",
+        "name": "c-ares",
+        "pc": "libcares"
+      }
+    },
+    "kcp": {
+      "kind": "prebuilt",
+      "public": {
+        "requiredIncludeDirs": [
+          "$vcpkg/include"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "driver": [
+              "clang",
+              "gcc",
+              "llvm-mingw"
+            ]
+          },
+          "public": {
+            "libs": [
+              "$vcpkgConfig/lib/libkcp.a"
+            ]
+          }
+        },
+        {
+          "when": {
+            "driver": "msvc"
+          },
+          "public": {
+            "libs": [
+              "$vcpkgConfig/lib/kcp.lib"
+            ]
+          }
+        }
+      ]
+    },
     "saltscore_wsparser": {
       "kind": "static",
       "visibility": [
@@ -68,7 +110,7 @@
           "../crypto/include"
         ],
         "deps": [
-          "saltsbase_native_io"
+          "native_io"
         ]
       },
       "private": {
@@ -77,9 +119,9 @@
         ],
         "deps": [
           "saltscore_wsparser",
-          "saltsbase_uri",
-          "saltsbase_simd",
-          "saltsbase_core",
+          "uri_parser",
+          "simd",
+          "salts",
           "monocypher",
           "reed",
           "c-ares",
@@ -91,7 +133,6 @@
         }
       },
       "install": {
-        "exportTarget": true,
         "headers": [
           {
             "from": "include",

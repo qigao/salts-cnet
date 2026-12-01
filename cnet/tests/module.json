@@ -32,7 +32,7 @@
         "deps": [
           "cnet",
           "saltsbase_tinytest",
-          "saltsbase_core"
+          "salts"
         ],
         "includeDirs": [
           "../src"
@@ -57,8 +57,8 @@
           "cnet",
           "saltsbase_tinytest",
           "salts_crypto",
-          "saltsbase_native_io",
-          "saltsbase_core"
+          "native_io",
+          "salts"
         ]
       },
       "test": {
@@ -189,8 +189,8 @@
         "deps": [
           "cnet",
           "salts_crypto",
-          "saltsbase_core",
-          "saltsbase_native_io",
+          "salts",
+          "native_io",
           "saltsbase_tinytest"
         ],
         "defines": {
@@ -233,7 +233,7 @@
       },
       "private": {
         "deps": [
-          "saltsbase_core"
+          "salts"
         ]
       }
     },
@@ -248,8 +248,8 @@
         "deps": [
           "cnet",
           "saltscore_runtime_owner_probe",
-          "saltsbase_native_io",
-          "saltsbase_core",
+          "native_io",
+          "salts",
           "saltsbase_tinytest"
         ],
         "defines": {

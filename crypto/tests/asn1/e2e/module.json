@@ -43,7 +43,7 @@
         "files": ["pkcs12_peer.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../../include"]
       }
     },
@@ -58,7 +58,7 @@
         "files": ["sm2_keys_peer.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../../include"]
       }
     }

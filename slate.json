@@ -10,12 +10,25 @@
     "LLVM_MINGW_ROOT",
     "VSDEVCMD_BAT",
     "VCPKG_INSTALLED_DIR",
+    "VCPKG_CACHE_VERSION",
+    "VCPKG_CACHE_REPOSITORY_ROOT",
+    "VCPKG_TARGET_TRIPLET",
     "ANDROID_NDK_TOOLCHAIN_DIR",
+    "SALTS_BASE_VERSION",
+    "SALTS_BASE_PLATFORM",
     "SALTS_BASE_ROOT"
   ],
   "defaultPreset": "release",
+  "moduleFiles": ["slates/SaltsBase.json"],
+  "libraries": [
+    "${envPath:SALTS_BASE_ROOT}/share/slate/salts/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/native_io/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/coroutine/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/uri_parser/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/simd/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/asn1/pkg.json"
+  ],
   "modules": [
-    "third_party",
     "vendor",
     "crypto",
     "cnet",

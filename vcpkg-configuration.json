@@ -7,7 +7,6 @@
       "baseline": "ec58174a83d92c8423feeb9d4aac05219bb03424",
       "packages": [
         "gmssl",
-        "aklomp-base64",
         "c-ares",
         "vcpkg-make"
       ]

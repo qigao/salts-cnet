@@ -57,39 +57,45 @@ belong to SaltsBase NativeIO. CNet owns connection and protocol policy.
 
 ## Upstream dependency versions
 
-The defaults are SaltsBase `0.1.12` and vcpkg-cache `0.1.9`. Select an exact
-profile from the [SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.12)
-and verify its size and SHA-256 against the release manifest. Unpack it with
-`slate fs unpack <archive.tar> <sdk-dir>` and set `SALTS_BASE_ROOT` to that
-directory. Match the target OS, architecture and compiler ABI.
+The defaults are SaltsBase `0.1.14` and vcpkg-cache `0.1.9`. Copy the SDK
+settings from [.env.example](.env.example) to your local `.env`. Point
+`VCPKG_CACHE_REPOSITORY_ROOT` at a clean checkout of the selected tag.
+Choose `SALTS_BASE_PLATFORM` from the
+[SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.14)
+and `VCPKG_TARGET_TRIPLET` from [Platforms.json](slates/Platforms.json).
+Both SDKs must match the build's OS, architecture, and compiler ABI.
 
-Use a vcpkg-cache checkout at `v$VCPKG_CACHE_VERSION` and restore its
-preinstalled SDK for the selected triplet. Set the version, checkout root and
-release metadata token in the process environment for the shared restore CLI.
-Get the triplet from [Platforms.json](slates/Platforms.json) and export it as
-`VCPKG_TARGET_TRIPLET` for these commands.
+Authenticate GitHub CLI for the SaltsBase release query and provide
+`GH_TOKEN` in the parent process for vcpkg-cache. Run from the project root.
 
 ```sh
-python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" resolve-release \
-  "slates/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
-  --output-lock "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json"
-python "$VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py" locked \
-  "build/dependencies/$VCPKG_TARGET_TRIPLET.lock.json" \
-  --destination "build/dependencies/$VCPKG_TARGET_TRIPLET-$VCPKG_CACHE_VERSION" \
-  --payload vcpkg_installed
+slate exec vcpkg-sync
+slate exec salts-base-sync
 ```
 
-Set `VCPKG_INSTALLED_DIR` to the restore receipt's `root`. Use version-specific
-SDK directories. The [CI prepare job](.github/workflows/ci.yml) resolves exact
-releases once, verifies SHA-256, and distributes the original archives and
-the infrastructure snapshot to the matrix jobs.
+Set `VCPKG_INSTALLED_DIR` to the restore receipt's `root` and
+`SALTS_BASE_ROOT` to the path printed by `salts-base-sync`. The SaltsBase
+tool requires PowerShell 7 and Python. It checks the producer's CI result,
+size, and SHA-256 before unpacking to a new version-specific directory.
+For an SDK already installed by this tool, keep its reported path.
+The [CI prepare job](.github/workflows/ci.yml) resolves exact releases once
+and distributes the verified original archives and infrastructure snapshot
+to the matrix jobs. Manual CI inputs take precedence over the repository's
+`SALTS_BASE_VERSION` and `VCPKG_CACHE_VERSION` variables.
 
 ## Dependencies and ownership
 
-`third_party/module.json` imports SaltsBase Core from its `pkg.json`.
-NativeIO, Coroutine, ASN.1, SIMD, URI and TinyTest use the matching static
-archives. GmSSL, c-ares, KCP and SIMDe use the installed vcpkg triplet.
-Media and its JPEG/libyuv dependencies are outside this graph.
+The build imports the installed Core, NativeIO, Coroutine, ASN.1, SIMD and
+URI `pkg.json` files directly. The TinyTest import adds the existing MSVC
+warning option for its test consumers. The Crypto, CNet and Reed manifests
+declare their own GmSSL, c-ares, KCP and SIMDe dependencies from the vcpkg
+triplet. Media and its JPEG/libyuv dependencies are outside this graph.
+
+CNet and Crypto declare the Base link inputs in their public usage so
+their shared-library exports retain the existing downstream link contract.
+Slate 0.1.21 exports shared-library link usage from the target's own public
+settings. To roll back the build migration, restore the previous manifests
+and select their matching Slate CLI and SaltsBase SDK.
 
 `salts_crypto` privately links GmSSL and libecc. SCTP's wire and session
 libraries are provider-independent. `cnet_sctp_dtls` composes the session
@@ -98,7 +104,7 @@ protocol profiles.
 
 ## Build and test
 
-Use [Slate 0.1.20](https://github.com/qigao/slates-build/releases/tag/v0.1.20),
+Use [Slate 0.1.21](https://github.com/qigao/slates-build/releases/tag/v0.1.21),
 Ninja and pkgconf. Native interoperability tests use Go 1.26.10 or newer.
 The encrypted-credential fixture uses Python with `cryptography==46.0.3`.
 
@@ -117,6 +123,11 @@ Windows ARM64 uses `--platform windows-arm64` with its own SDKs. MSVC uses
 On Linux and macOS select the platform and compiler that produced the SDK.
 Android uses `--compiler clang` with `android-x64` or `android-arm64`
 and `ANDROID_NDK_TOOLCHAIN_DIR`.
+
+Run `slate test --preset tests --filter crypto.algorithms.dtls_handshake`
+with the matching platform and compiler to exercise the private DTLS client
+cases. The Go driver generates the DER certificate and key fixtures and passes
+their paths to `crypto_dtls_client_cases_test` for that run.
 
 Native CI builds the full graph and runs the formal Slate suite. Linux x64
 runs `asan-ubsan` with the ordinary Clang Base SDK and `tsan` with the

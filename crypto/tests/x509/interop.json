@@ -123,7 +123,7 @@
         "files": ["sm2_cms_peer.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       }
     },
@@ -138,7 +138,7 @@
         "files": ["sm2_crl_peer.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       }
     },
@@ -153,7 +153,7 @@
         "files": ["sm2_ocsp_peer.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       }
     },
@@ -168,7 +168,7 @@
         "files": ["sm2_trust_peer.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       }
     },
@@ -183,7 +183,7 @@
         "files": ["sm2_peer.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       }
     }

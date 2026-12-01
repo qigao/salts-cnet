@@ -6,7 +6,7 @@
         "files": ["crypto.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "saltsbase_asn1"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "asn1"]
       },
       "test": {
         "name": "crypto.asn1.crypto",
@@ -19,7 +19,7 @@
         "files": ["header_cpp.cpp"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "saltsbase_asn1"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "asn1"]
       },
       "test": {
         "name": "crypto.asn1.header_cpp17",
@@ -32,7 +32,7 @@
         "files": ["sm2_keys.c", "../../src/crypto_sm2_keys.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1"]
       },
       "test": {
         "name": "crypto.asn1.sm2_keys",

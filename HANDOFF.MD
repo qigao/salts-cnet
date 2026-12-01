@@ -268,3 +268,41 @@
 - The encrypted-credential Go suite uses its own 300 s timeout. The
   previous 150 s budget expired during the maximum-iteration fixtures
   in the Windows qualification. The completed run exercised those fixtures.
+
+## SaltsBase package imports
+
+- The initial `slates/SaltsBase.json` used SaltsBase 0.1.12, which provided
+  the Core manifest and six additional static archives used by SaltsCNet.
+  CNet owns the c-ares and KCP imports, Crypto owns GmSSL, and Reed owns SIMDe.
+- A Windows x64 LLVM-MinGW trial imported all seven Base targets through
+  producer manifests and passed the Release build, SDK installation, and
+  seven focused plugin, ASN.1, and KCP tests. In Slate 0.1.20, a static
+  package flattens its link closure. For targeted SaltsCNet installation,
+  NativeIO's external declaration needs dev mappings for Coroutine and
+  Core, and ASN.1's needs mappings for SIMD and Core. The pinned upstream
+  release must supply the manifests before switching the build to them.
+
+- SaltsBase 0.1.14 publishes all seven manifests. Slate 0.1.21 rejects
+  `install.exportTarget` and exports library metadata from `install`.
+  Import the installed packages directly and keep the TinyTest wrapper for
+  the MSVC compile option. Slate serializes a shared library's own public
+  link usage, so CNet and Crypto retain their Base link inputs in that
+  usage. With those inputs, individual `cnet` and `salts_crypto` installs
+  on Windows x64 LLVM-MinGW resolve their own headers, libraries and DLLs.
+- Use `slate exec vcpkg-sync` to resolve and restore the selected triplet
+  and `slate exec salts-base-sync` to verify and install a published Base
+  profile. The Base command shares the release manifest checks with CI.
+  The Windows x64 LLVM-MinGW and MSVC release archives restored successfully
+  with SaltsBase 0.1.14 and vcpkg-cache 0.1.9. Both toolchains built the
+  Release graph, installed the five SDK exports, and passed all 102 Slate
+  tests using the published Slate 0.1.21 CLI.
+
+## DTLS client test fixtures
+
+- If every private DTLS client case fails at fixture setup, run
+  `slate test --preset tests --filter crypto.algorithms.dtls_handshake`
+  with the matching compiler and platform. The Go driver generates the DER
+  certificate and keys in a temporary directory and passes their paths to
+  the native child. A bare invocation now reports the missing variable and
+  exits before running the cases. On Windows x64, both LLVM-MinGW and MSVC
+  passed all nine Slate tests selected by `--filter dtls`.

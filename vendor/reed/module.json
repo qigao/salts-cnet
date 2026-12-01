@@ -18,5 +18,14 @@
   },
   "options": {
     "symbolVisibility": "hidden"
+  },
+  "targets": {
+    "simde": {
+      "kind": "external",
+      "package": {
+        "provider": "vcpkg",
+        "name": "simde"
+      }
+    }
   }
 }

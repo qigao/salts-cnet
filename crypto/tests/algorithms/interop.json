@@ -107,7 +107,7 @@
         "files": ["dtls_client_cases.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [
@@ -132,7 +132,7 @@
         "files": ["dtls_client_endpoint.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [
@@ -157,7 +157,7 @@
         "files": ["dtls_exchange.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [
@@ -182,7 +182,7 @@
         "files": ["dtls_handshake.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [
@@ -207,7 +207,7 @@
         "files": ["dtls_record.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [
@@ -232,7 +232,7 @@
         "files": ["dtls_secrets.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [
@@ -257,7 +257,7 @@
         "files": ["dtls_server_cases.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [
@@ -282,7 +282,7 @@
         "files": ["dtls_server_endpoint.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "gmssl", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "gmssl", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [

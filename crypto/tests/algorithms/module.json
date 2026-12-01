@@ -104,7 +104,7 @@
         "files": ["sm9_provider_failure.c", "../../src/crypto_sm9.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "saltsbase_asn1"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "asn1"]
       },
       "test": {
         "name": "crypto.algorithms.sm9_provider_failure",

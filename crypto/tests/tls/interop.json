@@ -27,7 +27,7 @@
         "files": ["test_crypto_tls_peer_policy.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_asn1", "saltsbase_simd", "saltsbase_core"],
+        "deps": ["salts_crypto", "asn1", "simd", "salts"],
         "includeDirs": ["../../include"]
       },
       "variants": [

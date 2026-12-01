@@ -16,11 +16,23 @@ static int check_policy(void *p,const crypto_tls_stream_peer_certificate_chain *
 static int unused_data(void *p,const uint8_t *data,size_t size) { (void)p; (void)data; (void)size; return 0; }
 static int opaque_data(void *p,crypto_dtls_stream *stream,const uint8_t *data,size_t size) { (void)p;(void)stream;(void)data;(void)size;return 0; }
 static int zero_memory(const void *p,size_t n) { const uint8_t *v=p; unsigned all=0; while (n--) all|=*v++; return !all; }
-static size_t read_key(const char *name,uint8_t *out,size_t capacity) {
-  const char *path=getenv(name); check_true(path!=NULL);
-  FILE *file=path ? fopen(path,"rb") : NULL; check_true(file!=NULL); size_t n=0;
-  if (file) { n=fread(out,1u,capacity,file); check_true(!ferror(file)); check_equal(fgetc(file),EOF); check_equal(fclose(file),0); }
-  return n;
+static size_t read_fixture(const char *name, uint8_t *out, size_t capacity) {
+  const char *path = getenv(name);
+  if (!path || !*path) {
+    fprintf(stderr, "Missing DTLS test fixture %s. Run the Slate test that generates it.\n"
+                    "slate test --preset tests --filter crypto.algorithms.dtls_handshake\n"
+                    "For MSVC, use --preset tests-msvc --compiler msvc.\n", name);
+    exit(EXIT_FAILURE);
+  }
+  FILE *file = fopen(path, "rb");
+  check(file != NULL, "Cannot open DTLS test fixture %s at %s", name, path);
+  const size_t size = fread(out, 1u, capacity, file);
+  const int extra = fgetc(file);
+  const int read_error = ferror(file);
+  const int close_result = fclose(file);
+  check(!read_error && close_result == 0, "Cannot read DTLS test fixture %s at %s", name, path);
+  check(size != 0 && extra == EOF, "DTLS test fixture %s must contain 1 to %zu bytes", name, capacity);
+  return size;
 }
 spec("Private DTLS client owner admission and send terminals") {
   static crypto_dtls_client state;
@@ -33,9 +45,7 @@ spec("Private DTLS client owner admission and send terminals") {
     memset(&state,0,sizeof(state)); policy_state=(fixture_policy){0};
     policy=(crypto_tls_stream_peer_policy){check_policy,retain_policy,release_policy,&policy_state,
       CRYPTO_TLS_PEER_POLICY_STANDARD,CRYPTO_TLS_PEER_POLICY_SERVER};
-    const char *path=getenv("SALTS_DTLS_EC_CERT"); check_true(path!=NULL);
-    FILE *file=path ? fopen(path,"rb") : NULL; check_true(file!=NULL); roots_size=0;
-    if (file) { roots_size=fread(roots,1u,sizeof(roots),file); check_true(!ferror(file)); check_equal(fclose(file),0); }
+    roots_size = read_fixture("SALTS_DTLS_EC_CERT", roots, sizeof(roots));
     config=(crypto_dtls_client_config){roots,roots_size,"localhost",9u,"test",4u,&policy,unused_data,NULL};
   }
   after_each() {
@@ -83,7 +93,7 @@ spec("Private DTLS client owner admission and send terminals") {
     check_equal(crypto_dtls_client_sent(&state,102u,true),SALTS_CRYPTO_ESTATE);
   }
   it("imports an independent client identity and erases it on abort while preserving the pending wire") {
-    uint8_t key[4096]; const size_t n=read_key("SALTS_DTLS_EC_KEY",key,sizeof(key));
+    uint8_t key[4096]; const size_t n=read_fixture("SALTS_DTLS_EC_KEY",key,sizeof(key));
     crypto_tls_credentials credentials={.size=sizeof(credentials),.certificate_chain={roots,roots_size,CRYPTO_TLS_ENCODING_DER},
       .private_key={key,n,CRYPTO_TLS_ENCODING_DER}};
     config.credentials=&credentials;
@@ -101,7 +111,7 @@ spec("Private DTLS client owner admission and send terminals") {
     check_equal(policy_state.references,1); check_equal(crypto_dtls_client_sent(&state,1u,true),SALTS_CRYPTO_ESTATE);
   }
   it("rejects invalid, aliased and mismatched client credentials before retaining policy or sending") {
-    uint8_t key[4096]; size_t n=read_key("SALTS_DTLS_RSA_KEY",key,sizeof(key));
+    uint8_t key[4096]; size_t n=read_fixture("SALTS_DTLS_RSA_KEY",key,sizeof(key));
     crypto_tls_credentials credentials={.size=sizeof(credentials),.certificate_chain={roots,roots_size,CRYPTO_TLS_ENCODING_DER},
       .private_key={key,n,CRYPTO_TLS_ENCODING_DER}};
     config.credentials=&credentials;
