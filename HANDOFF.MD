@@ -297,6 +297,11 @@
   Release graph, installed the five SDK exports, and passed all 102 Slate
   tests using the published Slate 0.1.21 CLI.
 
+- Release run 46638904433 failed before the MSVC x64 build when the
+  per-runner Slate CLI download received HTTP 618. The preparation job now
+  downloads the exact Slate release with GitHub CLI, checks its published
+  SHA-256 sums, and sends the archives with the prepared SDK inputs.
+
 ## DTLS client test fixtures
 
 - If every private DTLS client case fails at fixture setup, run

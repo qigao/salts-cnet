@@ -95,6 +95,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.VCPKG_CACHE_READ_TOKEN || github.token }}
         run: .github/ci/prepare-sdk-inputs.ps1
+      - name: Download and verify the released Slate CLI archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=build/ci-inputs/slate
+          gh release download "v$SLATE_VERSION" --repo qigao/slates-build \
+            --dir "$dir" --pattern SHA256SUMS --pattern "slate-$SLATE_VERSION-*"
+          (cd "$dir" && sha256sum --check SHA256SUMS)
       - name: Archive the same infrastructure sources for every runner
         id: archive
         run: |
@@ -139,17 +149,9 @@ jobs:
           $slateRid = "$($env:RUNNER_OS.ToLowerInvariant())-$($env:RUNNER_ARCH.ToLowerInvariant())"
           $ext = if ($IsWindows) { 'zip' } else { 'tar.gz' }
           $archiveName = "slate-$ver-$slateRid.$ext"
-          $baseUrl = "https://github.com/qigao/slates-build/releases/download/v$ver"
           $downloadDir = (New-Item -ItemType Directory -Path 'build/tools/slate' -Force).FullName
-          $sumsPath = Join-Path $downloadDir 'SHA256SUMS'
-          $archivePath = Join-Path $downloadDir $archiveName
-
-          $curl = if ($IsWindows) { 'curl.exe' } else { 'curl' }
-          & $curl -fsSL "$baseUrl/SHA256SUMS" -o $sumsPath
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          & $curl -fsSL "$baseUrl/$archiveName" -o $archivePath
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sumsPath = 'build/ci-inputs/slate/SHA256SUMS'
+          $archivePath = [IO.Path]::GetFullPath("build/ci-inputs/slate/$archiveName")
 
           $expectedHash = $null
           foreach ($line in Get-Content -LiteralPath $sumsPath) {
