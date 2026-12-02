@@ -49,8 +49,8 @@ permissions:
 
 env:
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || vars.VCPKG_CACHE_VERSION || '0.1.9' }}
-  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || vars.SALTS_BASE_VERSION || '0.1.14' }}
-  SLATE_VERSION: '0.1.21'
+  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.16' }}
+  SLATE_VERSION: '0.1.24'
 
 concurrency:
   group: saltscore-ci-${{ github.event.pull_request.number || github.ref }}

@@ -57,11 +57,11 @@ belong to SaltsBase NativeIO. CNet owns connection and protocol policy.
 
 ## Upstream dependency versions
 
-The defaults are SaltsBase `0.1.14` and vcpkg-cache `0.1.9`. Copy the SDK
+The defaults are SaltsBase `0.1.16` and vcpkg-cache `0.1.9`. Copy the SDK
 settings from [.env.example](.env.example) to your local `.env`. Point
 `VCPKG_CACHE_REPOSITORY_ROOT` at a clean checkout of the selected tag.
 Choose `SALTS_BASE_PLATFORM` from the
-[SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.14)
+[SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.16)
 and `VCPKG_TARGET_TRIPLET` from [Platforms.json](slates/Platforms.json).
 Both SDKs must match the build's OS, architecture, and compiler ABI.
 
@@ -80,8 +80,8 @@ size, and SHA-256 before unpacking to a new version-specific directory.
 For an SDK already installed by this tool, keep its reported path.
 The [CI prepare job](.github/workflows/ci.yml) resolves exact releases once
 and distributes the verified original archives and infrastructure snapshot
-to the matrix jobs. Manual CI inputs take precedence over the repository's
-`SALTS_BASE_VERSION` and `VCPKG_CACHE_VERSION` variables.
+to the matrix jobs. The workflow pins the default SaltsBase version.
+Manual CI inputs can select another exact SaltsBase or vcpkg-cache release.
 
 ## Dependencies and ownership
 
@@ -91,11 +91,13 @@ warning option for its test consumers. The Crypto, CNet and Reed manifests
 declare their own GmSSL, c-ares, KCP and SIMDe dependencies from the vcpkg
 triplet. Media and its JPEG/libyuv dependencies are outside this graph.
 
-CNet and Crypto declare the Base link inputs in their public usage so
-their shared-library exports retain the existing downstream link contract.
-Slate 0.1.21 exports shared-library link usage from the target's own public
-settings. To roll back the build migration, restore the previous manifests
-and select their matching Slate CLI and SaltsBase SDK.
+CNet, Crypto and SCTP use `install.packageDeps` to record the names and
+exact versions of their SaltsBase dependencies. Consumers import the required
+Base and CNet manifests from their respective SDK prefixes. This gives both
+SDKs one source for each Base runtime and allows CNet to publish the same
+toolchain profiles downstream CI uses, including MSVC, GCC and Clang TSAN.
+The previous self-contained CNet SDK can be restored with its matching
+consumer declarations and Base release.
 
 `salts_crypto` privately links GmSSL and libecc. SCTP's wire and session
 libraries are provider-independent. `cnet_sctp_dtls` composes the session
@@ -104,7 +106,7 @@ protocol profiles.
 
 ## Build and test
 
-Use [Slate 0.1.21](https://github.com/qigao/slates-build/releases/tag/v0.1.21),
+Use [Slate 0.1.24](https://github.com/qigao/slates-build/releases/tag/v0.1.24),
 Ninja and pkgconf. Native interoperability tests use Go 1.26.10 or newer.
 The encrypted-credential fixture uses Python with `cryptography==46.0.3`.
 

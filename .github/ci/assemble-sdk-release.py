@@ -33,6 +33,12 @@ for row in matrix:
                 target, version, *row["platform"].rsplit("-", 1)
             ):
                 raise ValueError(f"{rid}: unexpected Slate metadata for {target}")
+            dependencies = package.get("dependencyVersions", {})
+            if any(version != base for version in dependencies.values()):
+                raise ValueError(f"{rid}: {target} requires a different SaltsBase version")
+            if target in ("cnet", "salts_crypto"):
+                if package.get("linkage") != "shared" or dependencies.get("salts") != base:
+                    raise ValueError(f"{rid}: {target} lost its shared linkage or Base dependency")
             public = package["public"]
             libraries = [lib for lib in public["libs"] if "/" in lib or "\\" in lib]
             links = public["includeDirs"] + public["libDirs"] + libraries + package["runtimeBins"]
