@@ -133,6 +133,7 @@
         }
       },
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "include",
@@ -202,57 +203,8 @@
           }
         },
         {
-          "when": {
-            "os": [
-              "linux",
-              "android"
-            ]
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a",
-              "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a",
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "macos"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a",
-              "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a",
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a",
-              "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a",
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a",
-              "ws2_32"
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/native_io.lib",
-              "${envPath:SALTS_BASE_ROOT}/lib/coroutine.lib",
-              "${envPath:SALTS_BASE_ROOT}/lib/salts.lib",
-              "ws2_32"
-            ]
-          }
+          "when": { "os": "windows" },
+          "public": { "libs": ["ws2_32"] }
         }
       ]
     }
