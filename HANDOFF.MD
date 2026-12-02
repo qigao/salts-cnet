@@ -1,3 +1,11 @@
+# Linked Slate SDKs
+
+- The Linux source build of the WebSocket UTF-8 and KCP fault tests and
+  the DTLS C++ header check could fail to resolve `libsalts.so` while
+  linking the in-tree CNet shared library. These executables declare
+  `salts` as a build dependency. The exported CNet package references the
+  corresponding published Base packages through `install.packageDeps`.
+
 # Root CMake and Media dependency isolation
 
 - The old SaltsBase 0.1.7 SDK previously selected by `.env` called
