@@ -11,67 +11,13 @@ permissions:
 
 jobs:
   watch:
-    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         include:
           - repository: qigao/salts-base
             version-key: SALTS_BASE_VERSION
-    concurrency:
-      group: check-upstream-${{ matrix.repository }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - name: Check latest stable release
-        id: upstream
-        uses: blackoutsecure/bos-upstream-watcher@44cac53ae99ca777035398a8764449f708986bef # v1.1.1
-        with:
-          source: github_release
-          upstream_repo: ${{ matrix.repository }}
-          tracker_path: ''
-      - name: Open an issue for a newer release
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        env:
-          UPSTREAM: ${{ matrix.repository }}
-          VERSION_KEY: ${{ matrix.version-key }}
-          UPSTREAM_VERSION: ${{ steps.upstream.outputs.version }}
-          RELEASE_URL: ${{ steps.upstream.outputs.release_url }}
-        with:
-          script: |
-            const { readFileSync } = require('node:fs');
-            const { UPSTREAM, VERSION_KEY, UPSTREAM_VERSION, RELEASE_URL } = process.env;
-            const assignment = `${VERSION_KEY}=`;
-            const pins = readFileSync('.env.example', 'utf8').split(/\r?\n/)
-              .filter(line => line.startsWith(assignment));
-            if (pins.length !== 1) throw new Error(`Expected one ${VERSION_KEY} in .env.example`);
-
-            const pinned = pins[0].slice(assignment.length);
-            const parseVersion = value => {
-              if (!/^\d+\.\d+\.\d+$/.test(value)) throw new Error(`Invalid SDK version: ${value}`);
-              return value.split('.').map(BigInt);
-            };
-            const current = parseVersion(pinned);
-            const latest = parseVersion(UPSTREAM_VERSION);
-            const difference = latest.findIndex((part, index) => part !== current[index]);
-            if (difference === -1 || latest[difference] < current[difference]) {
-              core.info(`Current pin ${pinned} is at or ahead of upstream ${UPSTREAM_VERSION}`);
-              return;
-            }
-
-            const title = `Upstream SDK: ${UPSTREAM} v${UPSTREAM_VERSION}`;
-            for await (const { data } of github.paginate.iterator(github.rest.issues.listForRepo, {
-              ...context.repo, state: 'all', per_page: 100,
-            })) {
-              if (data.some(issue => !issue.pull_request && issue.title === title)) {
-                core.info(`An issue already exists for ${UPSTREAM} v${UPSTREAM_VERSION}`);
-                return;
-              }
-            }
-            const body = [
-              `[Release v${UPSTREAM_VERSION}](${RELEASE_URL})`,
-              `Current SDK pin: \`${VERSION_KEY}=${pinned}\`.`,
-              'Use the downstream repository CI to qualify the SDK upgrade.',
-            ].join('\n\n');
-            await github.rest.issues.create({ ...context.repo, title, body });
+    uses: qigao/salts-base/.github/workflows/check-upstream-sdk.yml@a455aa90bb2ad5d094567c1a9b6367b31c1ac34c
+    with:
+      upstream: ${{ matrix.repository }}
+      version-key: ${{ matrix.version-key }}
