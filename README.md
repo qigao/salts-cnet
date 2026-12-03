@@ -57,11 +57,11 @@ belong to SaltsBase NativeIO. CNet owns connection and protocol policy.
 
 ## Upstream dependency versions
 
-The defaults are SaltsBase `0.1.16` and vcpkg-cache `0.1.9`. Copy the SDK
+The defaults are SaltsBase `0.1.17` and vcpkg-cache `0.1.9`. Copy the SDK
 settings from [.env.example](.env.example) to your local `.env`. Point
 `VCPKG_CACHE_REPOSITORY_ROOT` at a clean checkout of the selected tag.
 Choose `SALTS_BASE_PLATFORM` from the
-[SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.16)
+[SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.17)
 and `VCPKG_TARGET_TRIPLET` from [Platforms.json](slates/Platforms.json).
 Both SDKs must match the build's OS, architecture, and compiler ABI.
 
@@ -81,7 +81,8 @@ For an SDK already installed by this tool, keep its reported path.
 The [CI prepare job](.github/workflows/ci.yml) resolves exact releases once
 and distributes the verified original archives and infrastructure snapshot
 to the matrix jobs. The workflow pins the default SaltsBase version.
-Manual CI inputs can select another exact SaltsBase or vcpkg-cache release.
+Manual CI inputs can select exact releases with the same package layout and
+compiler ABI.
 
 ## Dependencies and ownership
 
@@ -91,8 +92,9 @@ that manifest through `libraries`, `provider.path`, or a remote provider
 with a pinned URL and SHA-256 digest, then use the target name in `deps`.
 The producer manifest owns the SDK include, link, and runtime paths.
 
-The build imports the installed Core, NativeIO, Coroutine, ASN.1, SIMD and
-URI `pkg.json` files directly. TinyTest uses `provider.path`, and its
+The build imports the installed Core, NativeIO, ASN.1, SIMD and URI
+`pkg.json` files directly. Core supplies the coroutine headers and symbols
+through the `salts` package. TinyTest uses `provider.path`, and its
 test-only wrapper supplies the MSVC warning option. Crypto, CNet and Reed
 declare GmSSL, c-ares, KCP and SIMDe with `provider.root` and `provider.port`.
 Slate resolves those ports from the SDK selected for the toolchain's triplet.
