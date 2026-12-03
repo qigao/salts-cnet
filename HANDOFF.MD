@@ -344,3 +344,12 @@
 - With the published Slate 0.1.25 CLI, Windows x64 LLVM-MinGW and MSVC
   each passed all 102 tests and installed all five SDK manifests. The
   exported manifests omit the legacy `kind` field.
+
+## SaltsBase 0.1.17 coroutine packaging
+
+[SaltsCNet CI run 47086737857](https://github.com/qigao/salts-cnet/actions/runs/47086737857)
+restored the Base SDK, then failed graph loading on the missing
+`share/slate/coroutine/pkg.json`. Base 0.1.17 ships the coroutine headers and
+implementation in the `salts` library. Remove that separate package import and
+link interop tests against their existing `salts` dependency. Qualification
+uses the existing SaltsCNet SDK CI matrix.
