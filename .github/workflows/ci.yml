@@ -48,8 +48,8 @@ permissions:
   packages: read
 
 env:
-  VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || vars.VCPKG_CACHE_VERSION || '0.1.9' }}
-  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.16' }}
+  VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
+  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
   SLATE_VERSION: '0.1.25'
 
 concurrency:
