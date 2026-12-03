@@ -3,6 +3,8 @@
 #include <cnet/handoff.h>
 #include <cnet/managed_dial.h>
 #include <cnet/name_lookup.h>
+#include <native_io_socket.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <core/clock.h>
 #include <threads/threads.h>
@@ -1762,29 +1764,73 @@ spec("CNet native policy and channel admission") {
     check_equal(cnet_pool_init(&pool, (const cnet_pool_config *)prefix), SALTS_EINVAL);
     free(prefix);
   }
-  it("preserves the observed DNS deadline through cancellation and native retirement") {
-    cnet_name_lookup lookup = {0};
-    cnet_name_lookup_config config;
-    cnet_name_query query = {0};
-    cnet_ip_address address;
-    bool ready = false;
-    const char name[] = "deadline.cnet.test.";
-    cnet_name_lookup_config_init(&config);
-    config.servers_csv = "127.0.0.1:53";
-    config.timeout_ms = 1u;
-    check_equal(cnet_name_lookup_init(&lookup, &config), SALTS_OK);
-    check_equal(cnet_name_lookup_submit(&lookup, name, sizeof(name) - 1u, &query), SALTS_OK);
-    /* No c-ares progress until close: the logical deadline expires first. */
-    sleep_ms(10u);
-    check_equal(cnet_name_lookup_ready(&lookup, query, &ready), SALTS_OK);
-    check(ready);
-    check_equal(cnet_name_lookup_next(&lookup, query, &address), SALTS_EAI_AGAIN);
-    check_equal(cnet_name_lookup_cancel(&lookup, query), SALTS_EALREADY);
-    check_equal(cnet_name_lookup_next(&lookup, query, &address), SALTS_EAI_AGAIN);
-    check_equal(cnet_name_lookup_close(&lookup), SALTS_OK);
-    check_equal(cnet_name_lookup_next(&lookup, query, &address), SALTS_EAI_AGAIN);
-    check_equal(cnet_name_lookup_query_drop(&lookup, &query), SALTS_OK);
-    check_equal(cnet_name_lookup_destroy(&lookup), SALTS_OK);
+  group("DNS deadline") {
+    static cnet_name_lookup lookup;
+    static uintptr_t dns_socket = UINTPTR_MAX;
+    static bool network_initialized;
+
+    after_each() {
+      int status = SALTS_OK;
+      if (lookup.impl != NULL) {
+        status = cnet_name_lookup_close(&lookup);
+        if (status == SALTS_OK) status = cnet_name_lookup_destroy(&lookup);
+      }
+      int socket_status = SALTS_OK;
+      if (dns_socket != UINTPTR_MAX) {
+        socket_status = native_io_socket_close(dns_socket).status;
+        dns_socket = UINTPTR_MAX;
+      }
+      if (network_initialized) {
+        native_io_network_shutdown();
+        network_initialized = false;
+      }
+      check_equal(status, SALTS_OK);
+      check_equal(socket_status, SALTS_OK);
+    }
+
+    it("preserves the observed deadline through cancellation and native retirement") {
+      cnet_name_lookup_config config;
+      cnet_name_query query = {0};
+      cnet_ip_address address;
+      bool ready = false;
+      const char name[] = "deadline.cnet.test.";
+      native_io_stream_endpoint local = {
+          .family = NATIVE_IO_DATAGRAM_ADDRESS_IPV4, .address = {127u, 0u, 0u, 1u}};
+      native_io_socket_address socket_address;
+      size_t socket_address_length;
+      char server[sizeof("127.0.0.1:65535")];
+      check_equal(native_io_network_init(), SALTS_OK);
+      network_initialized = true;
+      check_equal(native_io_socket_create_unattached(
+          native_io_socket_domain(NATIVE_IO_SOCKET_IPV4), true, &dns_socket).status, SALTS_OK);
+      check_equal(native_io_socket_encode_datagram_endpoint(&local, socket_address.bytes,
+          sizeof(socket_address.bytes), &socket_address_length), SALTS_OK);
+      check_equal(native_io_socket_bind(dns_socket, socket_address.bytes,
+          socket_address_length).status, SALTS_OK);
+      check_equal(native_io_socket_query(dns_socket, false, socket_address.bytes,
+          sizeof(socket_address.bytes), &socket_address_length).status, SALTS_OK);
+      check_equal(native_io_socket_decode_endpoint(socket_address.bytes,
+          socket_address_length, &local, true), SALTS_OK);
+      check(local.port != 0u);
+      const int server_length = snprintf(server, sizeof(server), "127.0.0.1:%u", (unsigned)local.port);
+      check(server_length > 0 && (size_t)server_length < sizeof(server));
+      cnet_name_lookup_config_init(&config);
+      config.servers_csv = server;
+      config.timeout_ms = 1u;
+      check_equal(cnet_name_lookup_init(&lookup, &config), SALTS_OK);
+      check_equal(cnet_name_lookup_submit(&lookup, name, sizeof(name) - 1u, &query), SALTS_OK);
+      /* No c-ares progress until close: the logical deadline expires first. */
+      sleep_ms(10u);
+      check_equal(cnet_name_lookup_ready(&lookup, query, &ready), SALTS_OK);
+      check(ready);
+      check_equal(cnet_name_lookup_next(&lookup, query, &address), SALTS_EAI_AGAIN);
+      check_equal(cnet_name_lookup_cancel(&lookup, query), SALTS_EALREADY);
+      check_equal(cnet_name_lookup_next(&lookup, query, &address), SALTS_EAI_AGAIN);
+      check_equal(cnet_name_lookup_close(&lookup), SALTS_OK);
+      check_equal(cnet_name_lookup_next(&lookup, query, &address), SALTS_EAI_AGAIN);
+      check_equal(cnet_name_lookup_query_drop(&lookup, &query), SALTS_OK);
+      check_equal(cnet_name_lookup_destroy(&lookup), SALTS_OK);
+    }
   }
   it("rejects a size-only socket policy before reading unavailable fields") {
     size_t *descriptor = (size_t *)malloc(sizeof(*descriptor));
