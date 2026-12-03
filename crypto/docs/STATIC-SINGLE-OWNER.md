@@ -38,11 +38,6 @@ plugin loads against a shared owner. The latter uses the test-only static
 Crypto fixture. Run the repository's `tests` preset with the matching
 compiler and platform.
 
-The older `crypto/tools/audit_static_crypto.py` driver targets the retired
-split Crypto/ASN1 SDK layout. It is not installed or used by the unified
-SaltsCNet graph. Current ownership qualification uses the production CNet
-and static Crypto fixture tests described above.
-
 **Release gates:** exact-HEAD Linux/Windows/macOS/Android builds, real TLS1.2,
 TLS1.3, TLS12/13 range, CA/SAN, mTLS, ShangMi/TLCP, X.509 and digest tests,
 sanitizers and the real cross-DSO ownership tests. No installer/consumer/probe
