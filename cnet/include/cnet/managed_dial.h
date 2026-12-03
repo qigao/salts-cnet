@@ -90,6 +90,8 @@ int cnet_managed_dial_advance(cnet_managed_dial *dial, uint64_t now_ms,
  * protocol authentication/handshake/admission is READY. CONNECTED alone
  * never resets backoff or grants application replay. Obtain the current
  * snapshot.recovery_ticket after observing CONNECTED; copy it unchanged.
+ * A successful in-place STARTTLS upgrade reports CONNECTED again on the same
+ * attempt. The original ticket remains valid for protocol_ready.
  * Zero/stale/future attempt tickets fail closed (ENOENT/EALREADY).
  * Requires the current transport to remain OPEN: opening/handshaking returns
  * EBUSY; admitted close, FINAL send, directional shutdown, stopped client or

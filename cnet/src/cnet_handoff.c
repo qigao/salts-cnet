@@ -40,7 +40,8 @@ int cnet_handoff_init(cnet_handoff *handoff, const cnet_handoff_config *config) 
   uint_fast64_t incarnation;
   if (handoff == NULL || config == NULL) return SALTS_EINVAL;
   if (handoff->impl != NULL) return SALTS_EALREADY;
-  if (!cnet_allocator_valid(&config->storage) || config->size != sizeof(*config) || config->version != CNET_HANDOFF_VERSION ||
+  if (config->size != sizeof(*config) || config->version != CNET_HANDOFF_VERSION ||
+      !cnet_allocator_valid(&config->storage) ||
       config->connection_capacity == 0u || config->queue_capacity == 0u ||
       config->queue_capacity > config->connection_capacity) return SALTS_EINVAL;
   /* One unused ring entry distinguishes full from empty. */

@@ -1,6 +1,7 @@
 /* Formal SCTP-over-production-DTLS host. One bounded peer table, one socket,
  * one NativeIO observer; only public CNet/Crypto/SCTP APIs. */
 #include <core/clock.h>
+#include <threads/threads.h>
 #include <sctp_dtls.h>
 #include <core/platform.h>
 #include <stdio.h>
@@ -21,6 +22,7 @@ typedef struct peer {
   uint8_t cookie[60], cookie_secret[32],
       message[CNET_SCTP_SESSION_MAX_MESSAGE_BYTES];
   size_t cookie_size, message_size;
+  uint8_t cumulative_sack[28]; /* common header + one gap-free SACK */
   uint64_t cookie_tag, generation;
   unsigned messages, acks, sends;
   int error;
@@ -91,6 +93,9 @@ static int policy(void *p,
 }
 static int application(void *p, cnet_dtls *d, const cnet_receive_view *v) {
   peer *x = p;
+  if (v->size == sizeof(x->cumulative_sack) &&
+      ((const uint8_t *)v->data)[12] == 3u)
+    memcpy(x->cumulative_sack, v->data, v->size);
   if (!x->session) {
     int n = establish(x, monotonic_ms());
     if (n)
@@ -293,6 +298,32 @@ static int establish(peer *x, uint64_t now) {
   }
   return SALTS_OK;
 }
+/* Lose one reliable DATA packet locally, then supply a previously accepted
+ * peer SACK on the same turn that its retransmission becomes due. */
+static int retransmit_with_queued_sack(peer *x) {
+  uint8_t packet[CNET_SCTP_SESSION_MAX_PACKET_BYTES];
+  const uint8_t payload = 31u;
+  uint64_t now = monotonic_ms(), due;
+  size_t written, events;
+  int has_due;
+  if (x->cumulative_sack[12] != 3u ||
+      cnet_sctp_session_send(x->session, now, x->host->client ? 1u : 0u,
+          1, &payload, sizeof(payload), packet, sizeof(packet), &written) ||
+      !written || cnet_sctp_session_next_deadline(x->session, &due, &has_due) ||
+      !has_due || due <= now || due - now > UINT32_MAX)
+    return SALTS_EPROTO;
+  sleep_ms((uint32_t)(due - now));
+  const cnet_receive_view view = {
+      x->cumulative_sack, sizeof(x->cumulative_sack), CNET_MESSAGE_DATAGRAM};
+  cnet_sctp_dtls_info info;
+  if (cnet_sctp_dtls_receive(&x->bridge, &x->dtls, &view) ||
+      cnet_sctp_dtls_advance(&x->bridge, due, &events) ||
+      cnet_sctp_dtls_get_info(&x->bridge, &info) ||
+      info.queued_input || !info.submitted)
+    return SALTS_EPROTO;
+  return SALTS_OK;
+}
+
 static int advance_peer(peer *x, uint64_t now) {
   if (!x->registered)
     return SALTS_OK;
@@ -632,6 +663,9 @@ int main(int argc, char **argv) {
       x->owner = true;
       break;
     }
+    case 'T':
+      status = retransmit_with_queued_sack(x);
+      break;
     case 'M': {
       const char label[] = "EXPERIMENTAL-SCTP-cookie";
       const crypto_dtls_export_request r = {label, sizeof(label) - 1u, NULL, 0u,

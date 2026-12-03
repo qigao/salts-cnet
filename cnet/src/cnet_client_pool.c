@@ -94,7 +94,8 @@ int cnet_pool_init(cnet_client_pool *pool, const cnet_pool_config *config) {
   cnet_manager_snapshot manager_snapshot;
   uint_fast64_t incarnation;
   if (pool == NULL || config == NULL || pool->impl != NULL ||
-      !cnet_allocator_valid(&config->storage) || config->size != sizeof(*config) || config->version != CNET_CLIENT_POOL_VERSION ||
+      config->size != sizeof(*config) || config->version != CNET_CLIENT_POOL_VERSION ||
+      !cnet_allocator_valid(&config->storage) ||
       config->manager == NULL || config->owner_id == 0u ||
       (config->selection.select == NULL && config->selection.user != NULL) ||
       config->max_connections == 0u || config->max_connecting == 0u ||

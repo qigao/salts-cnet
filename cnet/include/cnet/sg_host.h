@@ -30,7 +30,8 @@ typedef struct cnet_sg_host_routes {
  * non-SG completions are EPROTO, never silently discarded. A failing router
  * is not probed against other clients because it may have partially consumed
  * its own completion; subsequent events in the batch still progress.
- * out_accepts counts completed detached accepts; caller must accept/adopt.
+ * out_accepts counts children ready to accept/adopt. Cancelled and failed
+ * accepts contribute zero. The listener retains an accept error for the caller.
  * out_sharded counts SG-owned completions already finally settled. */
 SALTS_CNET_EXPORT
 int cnet_sg_host_route_batch(const native_io_sharded_completion *events,

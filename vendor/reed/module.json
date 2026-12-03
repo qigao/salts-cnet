@@ -21,10 +21,9 @@
   },
   "targets": {
     "simde": {
-      "kind": "external",
-      "package": {
-        "provider": "vcpkg",
-        "name": "simde"
+      "provider": {
+        "root": "$vcpkg",
+        "port": "simde"
       }
     }
   }

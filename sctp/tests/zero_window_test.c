@@ -270,6 +270,39 @@ static void pr_probe_carries_admission_generation(void) {
 
 
 spec("SCTP native zero-window contract") {
+  it("delivers a copied message through a 512-byte advertised window") {
+    cnet_sctp_data sender, receiver;
+    int owner;
+    uint8_t message[1041], received[sizeof(message)];
+    uint8_t packet[CNET_SCTP_DATA_MTU], sack[CNET_SCTP_DATA_MTU];
+    size_t n, sack_size;
+    cnet_sctp_data_message metadata;
+    init(&sender, &owner, 0);
+    init(&receiver, &owner, 1);
+    for (size_t i = 0; i < sizeof(message); ++i) message[i] = (uint8_t)i;
+    ack(&sender, 1u, 99u, 512u);
+    check(cnet_sctp_data_queue_message(&sender, 1u, 0u, 53u, 0,
+        message, sizeof(message)) == CNET_SCTP_DATA_OK);
+    for (uint32_t i = 0; i < 3u; ++i) {
+      uint64_t now = 2u + 2u * i;
+      check(cnet_sctp_data_pump(&sender, now, packet, sizeof(packet), &n)
+          == CNET_SCTP_DATA_OK);
+      check(sender.in_flight == (i < 2u ? 512u : 17u));
+      check(cnet_sctp_data_input(&receiver, now, packet, n, sack,
+          sizeof(sack), &sack_size) == CNET_SCTP_DATA_OK && sack_size > 0u);
+      if (i < 2u) {
+        check(cnet_sctp_data_pump(&sender, now, packet, sizeof(packet), &n)
+            == CNET_SCTP_DATA_CAPACITY && n == 0u);
+      }
+      ack(&sender, now + 1u, 100u + i, 512u);
+    }
+    check(cnet_sctp_data_take(&receiver, &metadata, received, sizeof(received),
+        &n) == CNET_SCTP_DATA_OK && n == sizeof(message));
+    check_equal(received, message, sizeof(message));
+    check(!sender.pending.active && sender.in_flight == 0u);
+    check(cnet_sctp_data_stop(&sender) == CNET_SCTP_DATA_OK);
+    check(cnet_sctp_data_stop(&receiver) == CNET_SCTP_DATA_OK);
+  }
   it("preserves all original RFC, boundary and negative-path assertions") {
   zero_probe_backoff_recovery();
   unresponsive_probe_expires();

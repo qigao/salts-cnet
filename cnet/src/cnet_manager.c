@@ -114,7 +114,8 @@ int cnet_manager_init(cnet_manager *manager, const cnet_manager_config *config) 
   int status;
   if (manager == NULL || config == NULL) return SALTS_EINVAL;
   if (manager->impl != NULL) return SALTS_EALREADY;
-  if (!cnet_allocator_valid(&config->storage) || config->size != sizeof(*config) || config->version != CNET_MANAGER_VERSION ||
+  if (config->size != sizeof(*config) || config->version != CNET_MANAGER_VERSION ||
+      !cnet_allocator_valid(&config->storage) ||
       config->client == NULL || config->client->impl == NULL || config->record_capacity == 0u ||
       config->connection_capacity == 0u || config->connection_capacity > config->record_capacity)
     return SALTS_EINVAL;

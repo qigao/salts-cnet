@@ -5703,7 +5703,73 @@ cleanup:
   return result;
 }
 
+static int sg_listener_accept_counts(void) {
+  cnet_listener listener = {0};
+  native_io_backend backend = {0};
+  const native_io_backend_config cfg = {backend_kind(), 2u, 4u, 4u};
+  const cnet_listener_config listener_cfg = {cfg.kind, "127.0.0.1", 0u, 1u};
+  const cnet_sg_host_routes routes = {.size = sizeof(routes),
+      .version = CNET_SG_HOST_ROUTING_VERSION, .listener = &listener};
+  cnet_accepted_stream accepted = {0};
+  test_socket peer = TEST_INVALID_SOCKET;
+  uint16_t port;
+  int result = 0;
+  VERIFY(native_io_backend_init(&backend, &cfg) == SALTS_OK);
+  VERIFY(cnet_listener_init(&listener, &listener_cfg) == SALTS_OK);
+  VERIFY(cnet_listener_port(&listener, &port) == SALTS_OK);
+  VERIFY(cnet_listener_attach_external(&listener, &backend) == SALTS_OK);
+  const int accept_results[] = {SALTS_ETIMEDOUT, SALTS_EIO, SALTS_OK};
+  for (size_t i = 0; i < sizeof(accept_results) / sizeof(accept_results[0]); ++i) {
+    native_io_request request = {0};
+    native_io_completion completion = {0};
+    size_t count, accepts, sharded;
+    VERIFY(cnet_listener_submit_external_accept(&listener, &request) == SALTS_OK);
+    if (accept_results[i] == SALTS_OK) {
+      struct sockaddr_in remote = {0};
+      remote.sin_family = AF_INET;
+      remote.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+      remote.sin_port = htons(port);
+      peer = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+      VERIFY(peer != TEST_INVALID_SOCKET);
+      VERIFY(connect(peer, (const struct sockaddr *)&remote, sizeof(remote)) == 0);
+    } else {
+      VERIFY(native_io_backend_cancel(&backend, request) == SALTS_OK);
+    }
+    VERIFY(native_io_backend_observe(&backend, &completion, 1u, 2000u, &count) == SALTS_OK && count == 1u);
+    native_io_sharded_completion event = {.request.native_request = completion.request,
+        .endpoint.native_endpoint = completion.endpoint, .kind = completion.kind, .status = completion.status};
+    if (accept_results[i] == SALTS_EIO) {
+      /* Exercise failed accept with a retired request that owns no child. */
+      event.kind = NATIVE_IO_COMPLETION_FAILED;
+      event.status = SALTS_EIO;
+    }
+    VERIFY(cnet_sg_host_route_batch(&event, 1u, &routes, &accepts, &sharded) == SALTS_OK);
+    VERIFY(accepts == (accept_results[i] == SALTS_OK ? 1u : 0u) && sharded == 0u);
+    VERIFY(cnet_listener_accept_detached(&listener, &accepted) == accept_results[i]);
+  }
+cleanup:
+  if (accepted.internal_active) (void)cnet_accepted_stream_close(&accepted);
+  test_close_socket(peer);
+  if (listener.impl) {
+    int status = cnet_listener_close(&listener);
+    if (status == SALTS_EBUSY) {
+      size_t count;
+      bool consumed;
+      native_io_completion terminal;
+      if (native_io_backend_observe(&backend, &terminal, 1u, 2000u, &count) == SALTS_OK && count == 1u)
+        (void)cnet_listener_route_external_completion(&listener, &terminal, &consumed);
+      (void)cnet_listener_close(&listener);
+    }
+    (void)cnet_listener_destroy(&listener);
+  }
+  if (backend.impl) { (void)native_io_backend_close(&backend); (void)native_io_backend_destroy(&backend); }
+  return result;
+}
+
 spec("CNet real TCP loopback and retained slice") {
+  it("counts only accepted children when routing listener completions") {
+    check_equal(sg_listener_accept_counts(), 0);
+  }
   for (size_t depth = 1u; depth <= 8u; depth *= 8u) {
     for (unsigned composed = 0u; composed < 2u; ++composed) {
       it("keeps independent control replies and complete bulk drain at depth %zu with callback %u", depth, composed) {

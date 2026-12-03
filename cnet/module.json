@@ -4,46 +4,17 @@
   ],
   "targets": {
     "c-ares": {
-      "kind": "external",
-      "package": {
-        "provider": "vcpkg",
-        "name": "c-ares",
+      "provider": {
+        "root": "$vcpkg",
+        "port": "c-ares",
         "pc": "libcares"
       }
     },
     "kcp": {
-      "kind": "prebuilt",
-      "public": {
-        "requiredIncludeDirs": [
-          "$vcpkg/include"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": [
-              "clang",
-              "gcc",
-              "llvm-mingw"
-            ]
-          },
-          "public": {
-            "libs": [
-              "$vcpkgConfig/lib/libkcp.a"
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": [
-              "$vcpkgConfig/lib/kcp.lib"
-            ]
-          }
-        }
-      ]
+      "provider": {
+        "root": "$vcpkg",
+        "port": "kcp"
+      }
     },
     "saltscore_wsparser": {
       "kind": "static",

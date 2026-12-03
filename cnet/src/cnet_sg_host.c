@@ -54,7 +54,9 @@ int cnet_sg_host_route_batch_with_datagrams(
     if (status == SALTS_OK && !consumed &&
         routes->listener != NULL && routes->listener->impl != NULL) {
       status = cnet_listener_route_external_completion(routes->listener, &raw, &consumed);
-      if (status == SALTS_OK && consumed) ++*out_accepts;
+      if (consumed && status == SALTS_OK && raw.kind == NATIVE_IO_COMPLETION_OK &&
+          raw.status == SALTS_OK)
+        ++*out_accepts;
     }
     if (status == SALTS_OK && !consumed) {
       for (size_t j = 0u; j < routes->client_count; ++j) {

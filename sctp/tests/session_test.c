@@ -2017,6 +2017,37 @@ static void stopped_input_clears_output_size(void) {
 
 
 spec("SCTP native session contract") {
+  it("rejects an unsupported PPID without acknowledging a local DCEP OPEN") {
+    cnet_sctp_session a = {0}, b = {0};
+    test_context ca = {0}, cb = {0};
+    cnet_sctp_session_event event;
+    uint8_t packet[1200], reply[1200], payload[512];
+    size_t n, reply_size;
+    ready_pair(&a, &b, &ca, &cb);
+    check(cnet_sctp_session_open_channel(&a, 6u, 0u, 0x80u, 0u, 0u,
+        NULL, 0u, NULL, 0u, packet, sizeof(packet), &n) == CNET_SCTP_SESSION_OK);
+    deliver(&b, &a, 7u, packet, n);
+    /* The remote SCTP user sends a different PPID before polling its OPEN. */
+    check(cnet_sctp_assoc_send_message(&b.association, 9u, 0u, 52u, 0,
+        "x", 1u, packet, sizeof(packet), &n) == CNET_SCTP_ASSOC_OK);
+    deliver(&a, &b, 10u, packet, n);
+    check(cnet_sctp_session_poll(&a, 12u, &event, payload, sizeof(payload),
+        reply, sizeof(reply), &reply_size) == CNET_SCTP_SESSION_PROTOCOL);
+    check(event.kind == CNET_SCTP_SESSION_EVENT_NONE);
+    check(cnet_sctp_session_poll(&b, 13u, &event, payload, sizeof(payload),
+        reply, sizeof(reply), &reply_size) == CNET_SCTP_SESSION_OK);
+    deliver(&a, &b, 14u, reply, reply_size);
+    check(cnet_sctp_session_poll(&a, 16u, &event, payload, sizeof(payload),
+        reply, sizeof(reply), &reply_size) == CNET_SCTP_SESSION_OK);
+    check(event.kind == CNET_SCTP_SESSION_EVENT_CHANNEL_OPEN &&
+        event.locally_initiated);
+    check(cnet_sctp_session_poll(&a, 16u, &event, payload, sizeof(payload),
+        reply, sizeof(reply), &reply_size) == CNET_SCTP_SESSION_EMPTY);
+    check(cnet_sctp_session_stop(&a) == CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_stop(&b) == CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_destroy_in_place(&a) == CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_destroy_in_place(&b) == CNET_SCTP_SESSION_OK);
+  }
   it("preserves all original RFC, boundary and negative-path assertions") {
   session_open_message_reset_reuse();
   partial_loss_reports_abandonment_then_reliable_continues();

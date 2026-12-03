@@ -65,7 +65,8 @@ static void dial_on_state(void *user, cnet_connection connection,
   dial_impl *impl = (dial_impl *)user;
   int status = SALTS_OK;
   impl->in_callback = true;
-  if (state == CNET_CONNECTION_CONNECTED && !impl->stopping) {
+  /* STARTTLS reports CONNECTED again on the same transport attempt. */
+  if (state == CNET_CONNECTION_CONNECTED && impl->recovery.in_flight && !impl->stopping) {
     status = cnet_reconnect_connected(
         &impl->recovery, impl->ticket, monotonic_ms());
     if (status != SALTS_OK) (void)cnet_close(impl->client, connection);
@@ -120,8 +121,8 @@ int cnet_managed_dial_init(cnet_managed_dial *dial,
   size_t uri_len;
   int status;
   if (dial == NULL || config == NULL || dial->impl != NULL ||
-      !cnet_allocator_valid(&config->storage) || config->size != sizeof(*config) ||
-      config->version != CNET_MANAGED_DIAL_VERSION ||
+      config->size != sizeof(*config) || config->version != CNET_MANAGED_DIAL_VERSION ||
+      !cnet_allocator_valid(&config->storage) ||
       config->manager == NULL || config->client == NULL ||
       config->client->impl == NULL ||
       config->connection.uri == NULL ||

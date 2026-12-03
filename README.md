@@ -85,19 +85,25 @@ Manual CI inputs can select another exact SaltsBase or vcpkg-cache release.
 
 ## Dependencies and ownership
 
+Each library SDK producer publishes its Slate-generated
+`share/slate/<target>/pkg.json` with the development files. Consumers import
+that manifest through `libraries`, `provider.path`, or a remote provider
+with a pinned URL and SHA-256 digest, then use the target name in `deps`.
+The producer manifest owns the SDK include, link, and runtime paths.
+
 The build imports the installed Core, NativeIO, Coroutine, ASN.1, SIMD and
-URI `pkg.json` files directly. The TinyTest import adds the existing MSVC
-warning option for its test consumers. The Crypto, CNet and Reed manifests
-declare their own GmSSL, c-ares, KCP and SIMDe dependencies from the vcpkg
-triplet. Media and its JPEG/libyuv dependencies are outside this graph.
+URI `pkg.json` files directly. TinyTest uses `provider.path`, and its
+test-only wrapper supplies the MSVC warning option. Crypto, CNet and Reed
+declare GmSSL, c-ares, KCP and SIMDe with `provider.root` and `provider.port`.
+Slate resolves those ports from the SDK selected for the toolchain's triplet.
 
 CNet, Crypto and SCTP use `install.packageDeps` to record the names and
 exact versions of their SaltsBase dependencies. Consumers import the required
 Base and CNet manifests from their respective SDK prefixes. This gives both
 SDKs one source for each Base runtime and allows CNet to publish the same
 toolchain profiles downstream CI uses, including MSVC, GCC and Clang TSAN.
-The previous self-contained CNet SDK can be restored with its matching
-consumer declarations and Base release.
+To use the earlier self-contained SDK, select its matching package manifests,
+Slate CLI and SaltsBase SDK together.
 
 `salts_crypto` privately links GmSSL and libecc. SCTP's wire and session
 libraries are provider-independent. `cnet_sctp_dtls` composes the session
@@ -106,7 +112,7 @@ protocol profiles.
 
 ## Build and test
 
-Use [Slate 0.1.24](https://github.com/qigao/slates-build/releases/tag/v0.1.24),
+Use [Slate 0.1.25](https://github.com/qigao/slates-build/releases/tag/v0.1.25),
 Ninja and pkgconf. Native interoperability tests use Go 1.26.10 or newer.
 The encrypted-credential fixture uses Python with `cryptography==46.0.3`.
 
@@ -142,25 +148,24 @@ Sanitizer SDKs are qualification artifacts.
 
 Release archives export `cnet`, `salts_crypto`, `cnet_sctp_wire`,
 `cnet_sctp_session`, and `cnet_sctp_dtls`. Import an installed target from
-`share/slate/<target>/pkg.json` with the Slate `salts` package provider.
+`share/slate/<target>/pkg.json` through `libraries` or `provider.path`.
+In `slate.json` `libraries`, also import the SaltsBase packages listed in
+the SaltsCNet manifests' `dependencyVersions`, using the named versions
+and the same target ABI.
 
 ```json
 {
   "name": "cnet",
-  "kind": "external",
-  "package": {
-    "provider": "salts",
-    "file": "${envPath:SALTS_CNET_ROOT}/share/slate/cnet/pkg.json"
+  "provider": {
+    "path": "${envPath:SALTS_CNET_ROOT}/share/slate/cnet/pkg.json"
   }
 }
 ```
 
 Declare `SALTS_CNET_ROOT` in the consumer's `slate.json` environment list and
 set it to the SDK prefix. Add `cnet` to the consuming target's dependencies.
-The archive includes the Base headers, link inputs and runtime files needed
-by these exports. Use that bundled runtime for the CNet dependency closure.
-The manifests resolve paths relative to the archive. Library filenames and
-public header paths remain stable.
+Slate resolves the SaltsCNet library files relative to the archive and sources
+the referenced Base headers, link inputs and runtime files from SaltsBase.
 
 To roll back, select the preceding SaltsCNet release and its matching upstream
 SDKs in separate installation directories.

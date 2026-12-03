@@ -7,6 +7,7 @@
 #include <tinytest.h>
 #include <cnet/cnet.h>
 #include <cnet/client_pool.h>
+#include <cnet/managed_dial.h>
 #include <core/clock.h>
 #include <core/error_codes.h>
 #include <crypto/tls_ext.h>
@@ -2608,6 +2609,73 @@ cleanup:;
   return result ? result : __LINE__; /* Parent callback/source state remains live. */
 }
 
+static int managed_starttls(void) {
+  const char *label = "managed STARTTLS";
+  cnet_client client = {0}, server = {0};
+  cnet_manager manager = {0};
+  cnet_managed_dial dial = {0};
+  cnet_listener listener = {0};
+  cnet_tls_server tls = {0};
+  tls_probe local = {.client = &client}, peer = {.client = &server};
+  const cnet_client_config cfg = config();
+  const cnet_manager_config manager_cfg = {.size = sizeof(manager_cfg),
+      .version = CNET_MANAGER_VERSION, .client = &client, .record_capacity = 1u, .connection_capacity = 1u};
+  const cnet_listener_config listen_cfg = {cfg.backend, "127.0.0.1", 0u, 1u};
+  const cnet_tls_server_config server_cfg = {.size = sizeof(server_cfg),
+      .cert_file = CORE_TLS_TEST_P384_LEAF, .key_file = CORE_TLS_TEST_P384_KEY};
+  const cnet_tls_client_config client_cfg = {.size = sizeof(client_cfg),
+      .ca_file = CORE_TLS_TEST_P384_CA, .server_name = "localhost"};
+  const cnet_start_tls_options upgrade = {.size = sizeof(upgrade), .tls = &client_cfg};
+  cnet_managed_dial_snapshot snapshot = {0};
+  uint16_t port;
+  char uri[64];
+  uint64_t wait;
+  const uint64_t deadline = monotonic_ms() + 7000u;
+  size_t work;
+  bool accepted = false;
+  int result = 0;
+  REQUIRE(cnet_tls_server_init(&tls, &server_cfg) == SALTS_OK);
+  REQUIRE(cnet_client_init(&client, &cfg) == SALTS_OK);
+  REQUIRE(cnet_client_init(&server, &cfg) == SALTS_OK);
+  REQUIRE(cnet_manager_init(&manager, &manager_cfg) == SALTS_OK);
+  REQUIRE(cnet_listener_init(&listener, &listen_cfg) == SALTS_OK);
+  REQUIRE(cnet_listener_port(&listener, &port) == SALTS_OK);
+  snprintf(uri, sizeof(uri), "tcp://127.0.0.1:%u", (unsigned)port);
+  const cnet_managed_dial_config dial_cfg = {.size = sizeof(dial_cfg),
+      .version = CNET_MANAGED_DIAL_VERSION, .client = &client, .manager = &manager,
+      .connection = {.uri = uri, .observer = {state_callback, receive_callback, &local, send_callback}},
+      .recovery = {.size = sizeof(cnet_reconnect_config), .version = CNET_RECOVERY_POLICY_VERSION,
+          .deadline_ms = deadline, .max_attempts = 1u}, .recovery_episode_ms = 7000u};
+  REQUIRE(cnet_managed_dial_init(&dial, &dial_cfg) == SALTS_OK);
+  REQUIRE(cnet_managed_dial_advance(&dial, monotonic_ms(), &wait) == SALTS_OK);
+  REQUIRE(cnet_managed_dial_get_snapshot(&dial, &snapshot) == SALTS_OK);
+  while (!local.connected_count && !local.terminal_count && monotonic_ms() < deadline)
+    REQUIRE(drive(&client, &server, &listener, &tls, &peer, &accepted) == SALTS_OK);
+  REQUIRE(local.connected_count == 1u);
+  REQUIRE(cnet_start_tls(&client, snapshot.connection, &upgrade) == SALTS_OK);
+  while ((local.connected_count < 2u || !peer.connected_count) &&
+         !local.terminal_count && !peer.terminal_count && monotonic_ms() < deadline)
+    REQUIRE(drive(&client, &server, &listener, &tls, &peer, &accepted) == SALTS_OK);
+  REQUIRE(local.connected_count == 2u && local.handshaking_count == 1u && peer.connected_count == 1u);
+  REQUIRE(cnet_managed_dial_protocol_ready(&dial, snapshot.recovery_ticket, monotonic_ms()) == SALTS_OK);
+  REQUIRE(cnet_receive(&server, peer.connection, 1u) == SALTS_OK);
+  REQUIRE(send_byte(&client, snapshot.connection, 0x42) == SALTS_OK);
+  while (!peer.received_count && !peer.terminal_count && monotonic_ms() < deadline)
+    REQUIRE(drive(&client, &server, &listener, &tls, &peer, &accepted) == SALTS_OK);
+  REQUIRE(peer.received_count == 1u && peer.received_byte == 0x42);
+cleanup:
+  if (dial.impl) (void)cnet_managed_dial_seal(&dial);
+  if (client.impl) (void)cnet_client_stop(&client, 3000u);
+  if (manager.impl) (void)cnet_manager_advance(&manager, 1u, &work);
+  if (dial.impl) (void)cnet_managed_dial_destroy(&dial);
+  if (manager.impl) (void)cnet_manager_destroy(&manager);
+  if (client.impl) (void)cnet_client_destroy(&client);
+  if (server.impl) { (void)cnet_client_stop(&server, 3000u); (void)cnet_client_destroy(&server); }
+  if (listener.impl) { (void)cnet_listener_close(&listener); (void)cnet_listener_destroy(&listener); }
+  (void)cnet_tls_server_destroy(&tls);
+  return result;
+}
+
 /* Preserve original real peer / module argument delivery and all cleanup.
  * TinyTest owns the process result, while the original integration executes. */
 static int saltscore_original_argc;
@@ -2619,6 +2687,9 @@ spec("CNet real TLS CA SAN mTLS Go peer interoperability") {
     check(result == 0, "native integration returned %d", result);
   }
   if (saltscore_original_argc == 1) {
+    it("keeps the active dial ticket through verified STARTTLS and application I/O") {
+      check_equal(managed_starttls(), 0);
+    }
     for (unsigned scenario = 0u; scenario < 4u; ++scenario) {
       it("drains independent TLS bulk/control scenario %u", scenario) {
         const int result = tls_mixed_cnet_sample((scenario & 1u) != 0u, scenario < 2u ? 1u : 8u, false, 0u);

@@ -34,7 +34,7 @@ for row in matrix:
             ):
                 raise ValueError(f"{rid}: unexpected Slate metadata for {target}")
             dependencies = package.get("dependencyVersions", {})
-            if any(version != base for version in dependencies.values()):
+            if any(dependency_version != base for dependency_version in dependencies.values()):
                 raise ValueError(f"{rid}: {target} requires a different SaltsBase version")
             if target in ("cnet", "salts_crypto"):
                 if package.get("linkage") != "shared" or dependencies.get("salts") != base:

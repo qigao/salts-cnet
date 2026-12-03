@@ -51,6 +51,19 @@ static int test_mac(void *value, const uint8_t *bytes, size_t size,
   return 0;
 }
 
+typedef struct stop_during_mac_context {
+  test_context provider;
+  cnet_sctp_session *session;
+  cnet_sctp_session_status stop_status;
+} stop_during_mac_context;
+
+static int stop_during_mac(void *value, const uint8_t *bytes, size_t size,
+    uint8_t out[CNET_SCTP_SESSION_MAC_BYTES]) {
+  stop_during_mac_context *context = value;
+  context->stop_status = cnet_sctp_session_stop(context->session);
+  return test_mac(&context->provider, bytes, size, out);
+}
+
 static int test_verify(void *value, const uint8_t *bytes, size_t size,
     const uint8_t claimed[CNET_SCTP_SESSION_MAC_BYTES]) {
   uint8_t actual[CNET_SCTP_SESSION_MAC_BYTES];
@@ -2089,6 +2102,33 @@ spec("SCTP public Wire and opaque Session API") {
       cnet_sctp_session_stop(progress_session);
       cnet_sctp_session_destroy(progress_session);
     }
+  }
+
+  it("refuses stop inside a cookie provider and permits stop after input") {
+    uint8_t init[CNET_SCTP_SESSION_MAX_PACKET_BYTES];
+    uint8_t reply[CNET_SCTP_SESSION_MAX_PACKET_BYTES];
+    size_t init_size, reply_size;
+    cnet_sctp_session_create_config config =
+        session_config(5000u, 1, &progress_owner);
+    check(cnet_sctp_session_create(&config, 0u, &progress_session) ==
+        CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_start(progress_session, 1u, init, sizeof(init),
+        &init_size) == CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_stop(progress_session) == CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_destroy(progress_session) == CNET_SCTP_SESSION_OK);
+    progress_session = NULL;
+
+    stop_during_mac_context server = {.provider = progress_owner};
+    config = session_config(5001u, 0, &server.provider);
+    config.provider_context = &server;
+    config.mac = stop_during_mac;
+    check(cnet_sctp_session_create(&config, 0u, &server.session) ==
+        CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_input(server.session, 2u, init, init_size, reply,
+        sizeof(reply), &reply_size) == CNET_SCTP_SESSION_OK && reply_size > 0u);
+    check(server.stop_status == CNET_SCTP_SESSION_BUSY);
+    check(cnet_sctp_session_stop(server.session) == CNET_SCTP_SESSION_OK);
+    check(cnet_sctp_session_destroy(server.session) == CNET_SCTP_SESSION_OK);
   }
 
   it("guards binding and readiness queries with Owner and closed state") {

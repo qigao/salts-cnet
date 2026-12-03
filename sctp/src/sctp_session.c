@@ -1145,12 +1145,12 @@ cnet_sctp_session_status cnet_sctp_session_poll(cnet_sctp_session *session,
     }
     return CNET_SCTP_SESSION_EMPTY;
   }
-  ds = cnet_sctp_dcep_user_data_received(&session->dcep,
-      metadata.stream_id);
-  if (ds != CNET_SCTP_DCEP_OK) return map_dcep(ds);
   if (cnet_sctp_webrtc_decode(metadata.ppid, message, message_size,
       &payload) != CNET_SCTP_WEBRTC_OK)
     return CNET_SCTP_SESSION_PROTOCOL;
+  ds = cnet_sctp_dcep_user_data_received(&session->dcep,
+      metadata.stream_id);
+  if (ds != CNET_SCTP_DCEP_OK) return map_dcep(ds);
   ds = cnet_sctp_dcep_generation(&session->dcep, metadata.stream_id,
       &event->generation);
   if (ds != CNET_SCTP_DCEP_OK) return map_dcep(ds);
@@ -1172,6 +1172,8 @@ cnet_sctp_session_status cnet_sctp_session_stop(cnet_sctp_session *session) {
   cnet_sctp_dcep_status ds;
   cnet_sctp_assoc_status as;
   if (status != CNET_SCTP_SESSION_OK) return status;
+  /* The provider may reenter stop while Association input is in progress. */
+  if (session->association.in_progress) return CNET_SCTP_SESSION_BUSY;
   ds = cnet_sctp_dcep_stop(&session->dcep);
   if (ds != CNET_SCTP_DCEP_OK) return map_dcep(ds);
   as = cnet_sctp_assoc_stop(&session->association);

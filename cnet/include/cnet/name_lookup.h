@@ -55,9 +55,10 @@ int cnet_name_lookup_ready(cnet_name_lookup *lookup, cnet_name_query query, bool
  * Overflow returns ENOBUFS and never delivers a truncated success list. */
 SALTS_CNET_EXPORT
 int cnet_name_lookup_next(cnet_name_lookup *lookup, cnet_name_query query, cnet_ip_address *out);
-/** Ready results win cancellation (EALREADY). Logical cancellation does not
- * recycle callback storage; a dropped active query retires only after c-ares'
- * actual terminal. Queries are scoped to their owner and never wrap generation. */
+/** Ready results and elapsed query deadlines win cancellation (EALREADY).
+ * A query cancelled before its deadline keeps EAI_CANCELED through retirement.
+ * A dropped active query retains callback storage until c-ares delivers its
+ * terminal. Queries are scoped to their owner and never wrap generation. */
 SALTS_CNET_EXPORT
 int cnet_name_lookup_cancel(cnet_name_lookup *lookup, cnet_name_query query);
 SALTS_CNET_EXPORT

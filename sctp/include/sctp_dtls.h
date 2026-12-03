@@ -47,7 +47,8 @@ int cnet_sctp_dtls_reserve(cnet_sctp_dtls *, void **packet, size_t *capacity);
 int cnet_sctp_dtls_commit(cnet_sctp_dtls *, cnet_sctp_session_status,
                           size_t written);
 /* Before DTLS advance/host observe: drain copied ingress, Session timers and
- * queued message fragments through the same one output reservation. Bounded
+ * queued message fragments through the same one output reservation. Ingress
+ * and Session work alternate while both have work to do. Bounded
  * work; no automatic peer replacement, retransmit of accepted DTLS output or
  * observation. Session CAPACITY is visible ENOBUFS; host polls its bounded
  * events/receipts using reserve/commit before retry. */

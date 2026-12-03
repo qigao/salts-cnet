@@ -635,6 +635,8 @@ cnet_sctp_data_status cnet_sctp_data_pump(cnet_sctp_data *d,
     return CNET_SCTP_DATA_RETRANSMIT_PENDING;
   n = d->pending.size - d->pending.offset;
   if (n > CNET_SCTP_DATA_PAYLOAD_MAX) n = CNET_SCTP_DATA_PAYLOAD_MAX;
+  if (d->in_flight >= d->peer_rwnd) return CNET_SCTP_DATA_CAPACITY;
+  if (n > d->peer_rwnd - d->in_flight) n = d->peer_rwnd - d->in_flight;
   flags = (uint8_t)((d->pending.offset == 0u ? DATA_B : 0u) |
       (d->pending.offset + n == d->pending.size ? DATA_E : 0u) |
       (d->pending.unordered ? DATA_U : 0u));

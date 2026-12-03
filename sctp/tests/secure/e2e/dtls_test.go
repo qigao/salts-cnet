@@ -543,6 +543,10 @@ func TestSCTPOverNativeDTLS(t *testing.T) {
 					}
 				}
 				if count == 1 {
+					s, _ = p.rpc('T', 0)
+					if s.status != 0 {
+						t.Fatalf("due retransmission with a queued SACK: %d", s.status)
+					}
 					for i := 0; i < 50; i++ {
 						s, _ = p.rpc('R', 0)
 						if s.status != -4005 {

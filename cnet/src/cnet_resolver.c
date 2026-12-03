@@ -177,6 +177,11 @@ static bool cnet_resolver_node_ip(const struct ares_addrinfo_node *node) {
     native_io_socket_decode_endpoint(node->ai_addr, node->ai_addrlen, &endpoint, false) == SALTS_OK;
 }
 
+static void lookup_check_deadline(cnet_resolver_slot *slot, uint64_t now) {
+  if (slot->state == CNET_RESOLVER_SLOT_ACTIVE && !slot->cancelled && now >= slot->deadline)
+    slot->expired = true;
+}
+
 static void cnet_resolver_callback(void *argument, int status, int timeouts,
                                    struct ares_addrinfo *addresses) {
   cnet_resolver_slot *slot = (cnet_resolver_slot *)argument;
@@ -201,6 +206,7 @@ static void cnet_resolver_callback(void *argument, int status, int timeouts,
     slot->result.user_data = slot->user_data;
     slot->result.native_status = status;
     slot->result.timeouts = timeouts;
+    if (impl->lookup_identity) lookup_check_deadline(slot, monotonic_ms());
     slot->result.status = slot->expired ? SALTS_EAI_AGAIN : slot->cancelled ? SALTS_EAI_CANCELED : cnet_resolver_map_status(status);
     if (slot->result.status == SALTS_OK && node != NULL) {
       int port_status;
@@ -704,8 +710,9 @@ static void lookup_retire(cnet_resolver_impl *p, cnet_resolver_slot *s) {
 int cnet_name_lookup_advance(cnet_name_lookup *lookup) {
   cnet_resolver_impl *p = lookup_impl(lookup); cnet_resolver carrier = {p}; int rc;
   if (!p) return SALTS_EINVAL;
+  const uint64_t now = monotonic_ms();
   for (size_t i = 0; i < p->capacity; ++i)
-    if (p->slots[i].state == CNET_RESOLVER_SLOT_ACTIVE && !p->slots[i].cancelled && monotonic_ms() >= p->slots[i].deadline) p->slots[i].expired = true;
+    lookup_check_deadline(&p->slots[i], now);
   rc = cnet_resolver_poll(&carrier);
   for (size_t i = 0; i < p->capacity; ++i)
     if (p->slots[i].state == CNET_RESOLVER_SLOT_READY && p->slots[i].dropped) lookup_retire(p, &p->slots[i]);
@@ -728,14 +735,16 @@ int cnet_name_lookup_next_timeout(cnet_name_lookup *lookup, uint32_t max_wait, u
 int cnet_name_lookup_ready(cnet_name_lookup *lookup, cnet_name_query query, bool *out) {
   cnet_resolver_slot *s = lookup_slot(lookup_impl(lookup), query);
   if (!s || !out) return SALTS_EINVAL;
-  *out = s->state == CNET_RESOLVER_SLOT_READY || s->cancelled || monotonic_ms() >= s->deadline; return SALTS_OK;
+  lookup_check_deadline(s, monotonic_ms());
+  *out = s->state == CNET_RESOLVER_SLOT_READY || s->cancelled || s->expired;
+  return SALTS_OK;
 }
 int cnet_name_lookup_next(cnet_name_lookup *lookup, cnet_name_query query, cnet_ip_address *out) {
   cnet_resolver_slot *s = lookup_slot(lookup_impl(lookup), query);
   if (!s || !out) return SALTS_EINVAL;
   if (s->state != CNET_RESOLVER_SLOT_READY) {
     if (s->cancelled) return SALTS_EAI_CANCELED;
-    if (monotonic_ms() >= s->deadline) s->expired = true;
+    lookup_check_deadline(s, monotonic_ms());
     return s->expired ? SALTS_EAI_AGAIN : SALTS_ETIMEDOUT;
   }
   if (s->result.status != SALTS_OK) return s->result.status;
@@ -745,14 +754,16 @@ int cnet_name_lookup_next(cnet_name_lookup *lookup, cnet_name_query query, cnet_
 int cnet_name_lookup_cancel(cnet_name_lookup *lookup, cnet_name_query query) {
   cnet_resolver_slot *s = lookup_slot(lookup_impl(lookup), query);
   if (!s) return SALTS_EINVAL;
-  if (s->state == CNET_RESOLVER_SLOT_READY) return SALTS_EALREADY;
+  lookup_check_deadline(s, monotonic_ms());
+  if (s->state == CNET_RESOLVER_SLOT_READY || s->expired) return SALTS_EALREADY;
   s->cancelled = true; return SALTS_OK;
 }
 int cnet_name_lookup_query_drop(cnet_name_lookup *lookup, cnet_name_query *query) {
   cnet_resolver_impl *p = lookup_impl(lookup); cnet_resolver_slot *s;
   if (!query || !(s = lookup_slot(p, *query))) return SALTS_EINVAL;
   s->dropped = true;
-  if (s->state == CNET_RESOLVER_SLOT_READY) lookup_retire(p, s); else s->cancelled = true;
+  if (s->state == CNET_RESOLVER_SLOT_READY) lookup_retire(p, s);
+  else if (!s->expired) s->cancelled = true;
   memset(query, 0, sizeof(*query)); return SALTS_OK;
 }
 int cnet_name_lookup_close(cnet_name_lookup *lookup) {

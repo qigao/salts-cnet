@@ -319,3 +319,28 @@
   the native child. A bare invocation now reports the missing variable and
   exits before running the cases. On Windows x64, both LLVM-MinGW and MSVC
   passed all nine Slate tests selected by `--filter dtls`.
+
+## Slate package provider migration
+
+- GmSSL and KCP in vcpkg-cache 0.1.9 have installed file lists. Slate uses
+  those lists to locate headers and libraries for their selected triplets.
+  GmSSL keeps its compile definitions and system link requirements in the
+  Crypto module. c-ares uses `libcares.pc`, and SIMDe uses its file list.
+- Slate 0.1.24 records upstream SaltsBase package names and exact versions
+  with `install.packageDeps`. Import those producer manifests alongside the
+  SaltsCNet SDK. The release assembler checks their version against the
+  manifest used for CI qualification.
+- On Windows x64, both LLVM-MinGW and MSVC built the Release graph and
+  installed all five SDK packages with SaltsBase 0.1.14 and vcpkg-cache 0.1.9.
+  The `tests` and `tests-msvc` presets each passed all 102 tests.
+  The `debug-mingw` graph selects both GmSSL and KCP from the triplet's
+  `debug/lib` directory.
+
+- Slate 0.1.25 rejects the old `package` field in module manifests. Use
+  `provider.root: "$vcpkg"` and `provider.port` for installed ports, and
+  `provider.path` for a producer's installed `pkg.json`. Imported usage
+  comes from the package. The test-only `saltsbase_tinytest` wrapper applies
+  `/wd4100` on MSVC and publicly depends on the TinyTest import.
+- With the published Slate 0.1.25 CLI, Windows x64 LLVM-MinGW and MSVC
+  each passed all 102 tests and installed all five SDK manifests. The
+  exported manifests omit the legacy `kind` field.

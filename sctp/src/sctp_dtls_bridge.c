@@ -17,6 +17,7 @@ typedef struct bridge {
   uint32_t domain;
   int error;
   bool reserved, pending, submitted, advancing, stopping;
+  bool session_turn;
 } bridge;
 static int map(cnet_sctp_session_status s) {
   switch (s) {
@@ -235,7 +236,10 @@ int cnet_sctp_dtls_advance(cnet_sctp_dtls *owner, uint64_t now,
     }
     size_t written = 0u;
     cnet_sctp_session_status s;
-    if (b->count) {
+    /* Preserve the next turn across a pending send and its callback. */
+    const bool take_input = b->count && !b->session_turn;
+    b->session_turn = take_input;
+    if (take_input) {
       packet_slot *p = &b->input[b->head];
       s = cnet_sctp_session_input(b->session, now, p->bytes, p->size, b->output,
                                   sizeof(b->output), &written);
@@ -248,6 +252,10 @@ int cnet_sctp_dtls_advance(cnet_sctp_dtls *owner, uint64_t now,
     } else {
       s = cnet_sctp_session_advance(b->session, now, b->output,
                                     sizeof(b->output), &written);
+      /* A just-consumed peer ABORT has receipts for the host to poll.
+       * Return that progress before latching CLOSED on its next advance. */
+      if (*events && s == CNET_SCTP_SESSION_CLOSED && !written)
+        break;
       if ((s == CNET_SCTP_SESSION_OK || s == CNET_SCTP_SESSION_EMPTY) &&
           !written) {
         int ready = 0;
@@ -265,9 +273,10 @@ int cnet_sctp_dtls_advance(cnet_sctp_dtls *owner, uint64_t now,
         latch(b, n);
       break;
     }
-    if (!written)
+    if (written)
+      ++*events;
+    else if (take_input ? s != CNET_SCTP_SESSION_OK : !b->count)
       break;
-    ++*events;
   }
   b->advancing = false;
   return b->error ? b->error : n;

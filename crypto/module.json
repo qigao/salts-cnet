@@ -4,11 +4,12 @@
   ],
   "targets": {
     "gmssl": {
-      "kind": "prebuilt",
+      "provider": {
+        "root": "$vcpkg",
+        "port": "gmssl",
+        "static": true
+      },
       "public": {
-        "requiredIncludeDirs": [
-          "$vcpkg/include"
-        ],
         "defines": {
           "ENABLE_TLS": null,
           "ENABLE_SECP256R1": null,
@@ -28,30 +29,6 @@
         }
       },
       "variants": [
-        {
-          "when": {
-            "driver": [
-              "clang",
-              "gcc",
-              "llvm-mingw"
-            ]
-          },
-          "public": {
-            "libs": [
-              "$vcpkgConfig/lib/libgmssl.a"
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": [
-              "$vcpkgConfig/lib/gmssl.lib"
-            ]
-          }
-        },
         {
           "when": {
             "os": "windows"

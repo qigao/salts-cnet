@@ -1985,20 +1985,17 @@ static int cnet_client_external_progress_begin(cnet_client_impl *impl) {
 static int cnet_client_external_progress_finish(
     cnet_client_impl *impl,
     int status,
+    bool report_callback_error,
     size_t *out_events) {
-  int callback_status;
-
   sync_mutex_lock(&impl->control_lock);
   if (out_events != NULL)
     *out_events = impl->poll_callback_count;
-  callback_status =
-      atomic_load_explicit(&impl->callback_error, memory_order_acquire);
+  if (report_callback_error && status == SALTS_OK)
+    status = atomic_load_explicit(&impl->callback_error, memory_order_acquire);
   impl->poll_active = false;
   sync_mutex_unlock(&impl->control_lock);
 
-  return status == SALTS_OK && callback_status != SALTS_OK
-      ? callback_status
-      : status;
+  return status;
 }
 
 int cnet_client_advance_external(cnet_client *client, size_t *out_events) {
@@ -2012,7 +2009,7 @@ int cnet_client_advance_external(cnet_client *client, size_t *out_events) {
 
   status = cnet_shards_advance_external(&impl->shards);
   return cnet_client_external_progress_finish(
-      impl, status, out_events);
+      impl, status, true, out_events);
 }
 
 int cnet_client_route_external_completion(
@@ -2034,7 +2031,7 @@ int cnet_client_route_external_completion(
   status = cnet_shards_route_external_completion(
       &impl->shards, completion, out_consumed);
   return cnet_client_external_progress_finish(
-      impl, status, out_events);
+      impl, status, *out_consumed, out_events);
 }
 
 int cnet_client_external_timeout(cnet_client *client,

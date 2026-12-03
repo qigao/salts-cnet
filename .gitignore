@@ -1,9 +1,15 @@
+# temp output dir
 .codegraph/
-.env
 build/
 install/
 __pycache__/
 *.py[cod]
 .cache/
-.openidea/
 /out/
+
+# IDE
+.vscode/
+.openidea/
+
+# files
+.env

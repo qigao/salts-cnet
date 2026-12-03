@@ -421,7 +421,8 @@ cnet_sctp_session_status cnet_sctp_session_cancel_unsent_message(
  * reliability policy must already admit the SID. No borrowed application
  * input survives the call.
  *
- * pump_message emits AT MOST ONE DATA/I-DATA fragment. EMPTY means no queued
+ * pump_message emits at most one DATA/I-DATA fragment, limited to the
+ * available peer receive window. EMPTY means no queued
  * bytes remain, CAPACITY means congestion/receive-window/buffer backpressure
  * without consuming the pending fragment, and BUSY requires Owner advance()
  * to service an earlier retransmission/reset. Before pump, advance or a new
@@ -466,7 +467,9 @@ cnet_sctp_session_status cnet_sctp_session_poll(cnet_sctp_session *session,
     void *message, size_t message_capacity,
     void *packet, size_t packet_capacity, size_t *packet_size);
 
-/* stop is abortive and rejects later protocol operations. drained becomes
+/* stop during a MAC/verify provider callback returns BUSY and leaves the
+ * Session active. Successful stop is abortive and rejects later protocol
+ * operations. drained becomes
  * nonzero only after retained ULP state is consumed. destroy frees the handle
  * only on OK; on BUSY/OWNER the handle remains owned by the caller. */
 cnet_sctp_session_status cnet_sctp_session_stop(cnet_sctp_session *session);
