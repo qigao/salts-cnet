@@ -6,7 +6,7 @@
         "files": ["header_cpp.cpp"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"],
         "includeDirs": ["../../include"]
       },
       "test": {
@@ -20,7 +20,7 @@
         "files": ["sha_ed448_vectors.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "salts"]
       },
       "test": {
         "name": "crypto.algorithms.sha256_sm3_ed448_rfc8032",
@@ -34,7 +34,7 @@
         "files": ["primitives.c", "primitives_extended.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"],
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"],
         "defines": {
           "CRYPTO_JOSE_RSA_FIXTURE": "\"$root/crypto/tests/fixtures/jose-rsa-private.pem\"",
           "CRYPTO_RSA_ENCRYPTED_FIXTURE": "\"$root/crypto/tests/fixtures/jose-rsa-encrypted-private.pem\""
@@ -52,7 +52,7 @@
         "files": ["tls_session_cache.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.algorithms.tls_session_cache",
@@ -76,7 +76,7 @@
         "files": ["shangmi_vectors.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.algorithms.shangmi_public",
@@ -90,7 +90,7 @@
         "files": ["sm9_vectors.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.algorithms.sm9_public",
@@ -118,7 +118,7 @@
         "files": ["sm9_exchange_test.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.algorithms.sm9_exchange",
@@ -132,7 +132,7 @@
         "files": ["sm2_exchange_test.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.algorithms.sm2_exchange",
@@ -146,7 +146,7 @@
         "files": ["sm2_exchange_vectors.c", "../../src/crypto_sm2_exchange.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "gmssl", "salts"]
       },
       "test": {
         "name": "crypto.algorithms.sm2_exchange_vectors",

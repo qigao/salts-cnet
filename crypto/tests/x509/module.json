@@ -20,7 +20,7 @@
         "files": ["sm2_trust_admission.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.x509.sm2_trust_admission",
@@ -33,7 +33,7 @@
         "files": ["sm2_crl_admission.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.x509.sm2_crl_admission",
@@ -46,7 +46,7 @@
         "files": ["sm2_cms_admission.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.x509.sm2_cms_admission",
@@ -59,7 +59,7 @@
         "files": ["sm2_ocsp_admission.c"]
       },
       "private": {
-        "deps": ["salts_crypto", "saltsbase_tinytest"]
+        "deps": ["salts_crypto", "saltsbase_tinytest", "salts"]
       },
       "test": {
         "name": "crypto.x509.sm2_ocsp_admission",

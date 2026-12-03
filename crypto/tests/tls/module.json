@@ -11,7 +11,8 @@
         "deps": [
           "salts_crypto",
           "saltsbase_tinytest",
-          "gmssl"
+          "gmssl",
+          "salts"
         ]
       },
       "test": {
