@@ -1946,7 +1946,8 @@ spec("GmSSL bounded ticket assembly and serialization") {
         TLS_IO io = {.user = &wire, .send = duplex_send, .recv = duplex_receive};
         check_equal(tls_set_io(&conn[1], &io), 1);
         uint8_t message[2048];
-        size_t size = post_handshake_ticket(message, mode == 10u ? 0u : mode == 0u ? 1u : mode == 5u ? 460u : 459u);
+        const bool oversized = mode == 5u;
+        size_t size = post_handshake_ticket(message, mode == 10u ? 0u : mode == 0u ? 1u : oversized ? 460u : 459u);
         if (mode == 1u) {
           const size_t cuts[] = {1u, 3u, 4u, 17u, size - 1u, size};
           size_t previous = 0u;
@@ -1968,7 +1969,7 @@ spec("GmSSL bounded ticket assembly and serialization") {
         if (mode == 7u) conn[1].digest = NULL; /* Expansion must fail, never serialize an invalid PSK. */
         if (mode == 8u) conn[1].session_out = ""; /* Guaranteed failing open, no user file touched. */
         session_callback_probe notice = {.decision = mode == 11u ? 0 : mode == 12u ? -1 : mode == 13u ? 2 : 1};
-        if (mode >= 11u) {
+        if (oversized || mode >= 11u) {
           conn[1].session_received = receive_session_probe;
           conn[1].session_received_user = &notice;
         }
@@ -1977,11 +1978,12 @@ spec("GmSSL bounded ticket assembly and serialization") {
         wire.incoming.read_budget = wire.incoming.size;
         uint8_t byte = 0x5a;
         size_t received = 99u;
-        const bool valid = mode < 5u || mode == 14u;
+        const bool valid = mode < 5u || oversized || mode == 14u;
         check_equal(tls13_recv(&conn[1], &byte, 1u, &received), valid ? 1 : -1);
         check_equal(received, valid ? (size_t)1u : (size_t)0u);
         check_equal(byte, valid ? payload : (uint8_t)0x5a);
-        check_equal(conn[1].new_session_ticket, mode == 6u ? INT_MAX : !valid ? 0 : mode == 2u ? 2 : 1);
+        check_equal(conn[1].new_session_ticket, mode == 6u ? INT_MAX : !valid || oversized ? 0 : mode == 2u ? 2 : 1);
+        if (oversized) check_equal(notice.calls, 0);
         if (valid) check_equal(conn[1].key_update, mode == 3u || mode == 4u ? 1 : 0);
         if (mode >= 11u) {
           check_equal(notice.calls,1); check_equal(notice.cipher,conn[1].cipher_suite);
