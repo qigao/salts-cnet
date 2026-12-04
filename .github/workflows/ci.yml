@@ -33,10 +33,6 @@ on:
         description: Exact published SaltsBase SDK version
         required: false
         type: string
-      vcpkg_cache_version:
-        description: Exact published vcpkg-cache version
-        required: false
-        type: string
       publish_release:
         description: Publish the qualified version from master after all native jobs pass
         required: false
@@ -48,7 +44,6 @@ permissions:
   packages: read
 
 env:
-  VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
   SLATE_VERSION: '0.1.25'
 
@@ -64,6 +59,7 @@ jobs:
     outputs:
       matrix: ${{ steps.release.outputs.matrix }}
       sdk_inputs: ${{ steps.archive.outputs.name }}
+      cache_source: ${{ steps.archive.outputs.cache_source }}
     defaults:
       run:
         shell: pwsh
@@ -71,11 +67,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check out released dependency infrastructure
+      - name: Check out the current dependency infrastructure
         uses: actions/checkout@v4
         with:
           repository: qigao/vcpkg-cache
-          ref: v${{ env.VCPKG_CACHE_VERSION }}
           path: build/ci-infrastructure/vcpkg-cache
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -90,7 +85,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/ci-inputs/blobs
-          key: sdk-inputs-v2-${{ env.VCPKG_CACHE_VERSION }}-${{ steps.release.outputs.manifest_sha256 }}-${{ hashFiles('.github/ci/sdk-matrix.json', 'slates/dependencies/*.lock.json', 'build/ci-infrastructure/vcpkg-cache/compiler-contracts/release-obfuscation.json') }}
+          key: sdk-inputs-${{ steps.release.outputs.manifest_sha256 }}-${{ hashFiles('.github/ci/sdk-matrix.json', 'build/ci-infrastructure/vcpkg-cache/compiler-contracts/release-obfuscation.json') }}
       - name: Download the locked SDK and compiler inputs
         env:
           GH_TOKEN: ${{ secrets.VCPKG_CACHE_READ_TOKEN || github.token }}
@@ -111,6 +106,9 @@ jobs:
           $archive = [IO.Path]::GetFullPath('build/ci-inputs/infrastructure.tar')
           & git -C build/ci-infrastructure/vcpkg-cache archive --format=tar HEAD --output $archive
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $source = & git -C build/ci-infrastructure/vcpkg-cache rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "cache_source=$source" >> $env:GITHUB_OUTPUT
           "name=shared-sdk-inputs-${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}" >> $env:GITHUB_OUTPUT
       - name: Distribute prepared inputs
         uses: actions/upload-artifact@v4
@@ -123,6 +121,8 @@ jobs:
 
   qualify:
     needs: prepare
+    env:
+      VCPKG_CACHE_SOURCE: ${{ needs.prepare.outputs.cache_source }}
     name: ${{ matrix.compiler }} / ${{ matrix.rid }} / ${{ matrix.preset }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -184,7 +184,7 @@ jobs:
           & $slateExe --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Restore the released infrastructure snapshot
+      - name: Restore the infrastructure snapshot for this run
         shell: pwsh
         run: |
           & slate fs unpack build/ci-inputs/infrastructure.tar build/ci-infrastructure/vcpkg-cache
@@ -243,25 +243,6 @@ jobs:
           if ($core.version -cne $env:SALTS_BASE_VERSION) { throw 'Restored SaltsBase package version mismatch' }
           "SALTS_BASE_ROOT=$($sdkRoot.Replace('\', '/'))" >> $env:GITHUB_ENV
           "SaltsBase $($manifest.version); source $($manifest.commit); SDK $profile; SHA-256 $($sdk.sha256)" >> $env:GITHUB_STEP_SUMMARY
-
-      - name: Restore the preinstalled vcpkg-cache SDK
-        id: dependencies
-        shell: pwsh
-        env:
-          QIGAO_PREPARED_INPUTS: ${{ github.workspace }}/build/ci-inputs
-        run: |
-          & python build/ci-infrastructure/vcpkg-cache/scripts/restore-native-dependency.py `
-            locked "build/ci-inputs/locks/${{ matrix.triplet }}.lock.json" `
-            --destination "build/dependencies/vcpkg-${{ matrix.rid }}" `
-            --payload vcpkg_installed --github-output
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Select restored dependency prefix
-        shell: pwsh
-        env:
-          SDK_ROOT: ${{ steps.dependencies.outputs.root }}
-        run: |
-          "VCPKG_INSTALLED_DIR=$env:SDK_ROOT" >> $env:GITHUB_ENV
 
       - name: Locate Visual Studio developer environment
         if: matrix.compiler == 'msvc'
@@ -326,6 +307,14 @@ jobs:
           $toolchain = Join-Path $env:ANDROID_NDK_HOME 'toolchains/llvm/prebuilt/linux-x86_64'
           "ANDROID_NDK_TOOLCHAIN_DIR=$toolchain" >> $env:GITHUB_ENV
 
+      - name: Install native ports from the selected infrastructure sources
+        uses: ./build/ci-infrastructure/vcpkg-cache/.github/actions/setup-vcpkg-curl-cache
+        with:
+          triplet: ${{ matrix.triplet }}
+          host-triplet: ${{ startsWith(matrix.platform, 'android-') && 'x64-linux' || matrix.triplet }}
+          restore-packages: 'false'
+          install: 'true'
+
       - name: Build and test the full native graph
         if: matrix.tests != null
         shell: pwsh
@@ -375,7 +364,7 @@ jobs:
           @{schema=1; version=$version; source=$env:GITHUB_SHA; profile='${{ matrix.rid }}';
             triplet='${{ matrix.triplet }}'; compiler='${{ matrix.compiler }}';
             preset='${{ matrix.preset }}'; base_version=$env:SALTS_BASE_VERSION;
-            cache_version=$env:VCPKG_CACHE_VERSION; native_tests=('${{ matrix.tests }}' -ne '')} |
+            cache_source=$env:VCPKG_CACHE_SOURCE; native_tests=('${{ matrix.tests }}' -ne '')} |
             ConvertTo-Json | Set-Content "$prefix/salts-cnet-sdk-manifest.json" -Encoding utf8
           $archive = [IO.Path]::GetFullPath('build/salts-cnet-sdk.tar')
           $entries = @(Get-ChildItem -LiteralPath $prefix -Force -Name | Sort-Object)
@@ -391,6 +380,8 @@ jobs:
   assemble:
     name: Assemble qualified native release archives
     needs: [prepare, qualify]
+    env:
+      VCPKG_CACHE_SOURCE: ${{ needs.prepare.outputs.cache_source }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

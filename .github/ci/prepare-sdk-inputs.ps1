@@ -119,14 +119,6 @@ foreach ($profile in ($matrix.include.sdk | Sort-Object -Unique)) {
   Get-SaltsBaseArchive $release $manifest $profile | Out-Null
 }
 
-foreach ($triplet in ($matrix.include.triplet | Sort-Object -Unique)) {
-  & python $reader resolve-release "slates/dependencies/$triplet.lock.json" `
-    --output-lock "$root/locks/$triplet.lock.json"
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  & python $reader download "$root/locks/$triplet.lock.json" --destination "$root/blobs"
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
-
 $contract = Get-Content "$infrastructure/compiler-contracts/release-obfuscation.json" -Raw | ConvertFrom-Json
 $compiler = $contract.sources.'llvm-mingw'
 $compilerHosts = @($matrix.include | Where-Object compiler -eq 'llvm-mingw' | ForEach-Object { "windows-$($_.target)" } | Sort-Object -Unique)

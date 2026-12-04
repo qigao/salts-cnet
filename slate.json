@@ -1,5 +1,5 @@
 {
-  "version": "0.1.29",
+  "version": "0.1.30",
   "include": [
     "slates/Platforms.json",
     "slates/DefaultPreset.json",
@@ -10,7 +10,6 @@
     "LLVM_MINGW_ROOT",
     "VSDEVCMD_BAT",
     "VCPKG_INSTALLED_DIR",
-    "VCPKG_CACHE_VERSION",
     "VCPKG_CACHE_REPOSITORY_ROOT",
     "VCPKG_TARGET_TRIPLET",
     "ANDROID_NDK_TOOLCHAIN_DIR",

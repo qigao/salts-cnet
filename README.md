@@ -57,32 +57,32 @@ belong to SaltsBase NativeIO. CNet owns connection and protocol policy.
 
 ## Upstream dependency versions
 
-The defaults are SaltsBase `0.1.17` and vcpkg-cache `0.1.9`. Copy the SDK
-settings from [.env.example](.env.example) to your local `.env`. Point
-`VCPKG_CACHE_REPOSITORY_ROOT` at a clean checkout of the selected tag.
+The default SaltsBase SDK is `0.1.17`. Copy the settings from
+[.env.example](.env.example) to your local `.env`. Point
+`VCPKG_CACHE_REPOSITORY_ROOT` at the current checkout of the vcpkg-cache default branch.
 Choose `SALTS_BASE_PLATFORM` from the
 [SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.17)
 and `VCPKG_TARGET_TRIPLET` from [Platforms.json](slates/Platforms.json).
 Both SDKs must match the build's OS, architecture, and compiler ABI.
 
-Authenticate GitHub CLI for the SaltsBase release query and provide
-`GH_TOKEN` in the parent process for vcpkg-cache. Run from the project root.
+Put vcpkg on PATH and set `VCPKG_INSTALLED_DIR` to the desired install prefix.
+Set up the target compiler and triplet, and authenticate GitHub CLI for the
+SaltsBase release query. Run from the project root.
 
 ```sh
 slate exec vcpkg-sync
 slate exec salts-base-sync
 ```
 
-Set `VCPKG_INSTALLED_DIR` to the restore receipt's `root` and
-`SALTS_BASE_ROOT` to the path printed by `salts-base-sync`. The SaltsBase
+Set `SALTS_BASE_ROOT` to the path printed by `salts-base-sync`. The SaltsBase
 tool requires PowerShell 7 and Python. It checks the producer's CI result,
 size, and SHA-256 before unpacking to a new version-specific directory.
 For an SDK already installed by this tool, keep its reported path.
-The [CI prepare job](.github/workflows/ci.yml) resolves exact releases once
-and distributes the verified original archives and infrastructure snapshot
-to the matrix jobs. The workflow pins the default SaltsBase version.
-Manual CI inputs can select exact releases with the same package layout and
-compiler ABI.
+The [CI prepare job](.github/workflows/ci.yml) checks out the current
+vcpkg-cache default branch once, and shares that source snapshot with every
+matrix job. Each job installs the ports for its target and records the
+vcpkg-cache source commit in its SDK manifest. Manual CI inputs can select
+a compatible SaltsBase release.
 
 ## Dependencies and ownership
 

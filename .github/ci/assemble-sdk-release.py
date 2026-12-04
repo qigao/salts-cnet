@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[2]
 version = json.loads((root / "slate.json").read_text())["version"]
 source = os.environ["GITHUB_SHA"]
 base = os.environ["SALTS_BASE_VERSION"]
-cache = os.environ["VCPKG_CACHE_VERSION"]
+cache_source = os.environ["VCPKG_CACHE_SOURCE"]
 matrix = json.loads((root / ".github/ci/sdk-matrix.json").read_text())["include"]
 dist = root / "dist"
 dist.mkdir()
@@ -48,7 +48,7 @@ for row in matrix:
     expected = {
         "schema": 1, "version": version, "source": source, "profile": rid,
         "triplet": row["triplet"], "compiler": row["compiler"], "preset": row["preset"],
-        "base_version": base, "cache_version": cache, "native_tests": row["tests"] is not None,
+        "base_version": base, "cache_source": cache_source, "native_tests": row["tests"] is not None,
     }
     if embedded != expected:
         raise ValueError(f"{rid}: SDK manifest does not match the qualification inputs")
@@ -64,7 +64,7 @@ manifest = {
     "schema": 1, "repository": os.environ["GITHUB_REPOSITORY"], "version": version,
     "tag": f"v{version}", "commit": source,
     "ci": {"runId": os.environ["GITHUB_RUN_ID"], "runAttempt": os.environ["GITHUB_RUN_ATTEMPT"]},
-    "base_version": base, "cache_version": cache, "sdks": sdks,
+    "base_version": base, "cache_source": cache_source, "sdks": sdks,
 }
 (dist / f"salts-cnet-{version}-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 with (dist / "SHA256SUMS").open("w", encoding="utf-8") as output:

@@ -67,9 +67,9 @@
 ## 上游 SDK 与本地 `.env`
 
 - 每个对下游发布的库目标随 SDK 的 `dev` 组件安装生产者生成的 `share/slate/<target>/pkg.json`。下游通过 `libraries`、`provider.path` 或锁定 URL 与 SHA-256 的远程 `provider` 导入清单，并在 `deps` 中引用目标名。vcpkg 依赖使用 `provider.root: "$vcpkg"` 和 `provider.port`。禁止手写外部 SDK 的库文件、头文件根目录或运行库路径来代替包导入。平台系统库、编译器运行库与链接脚本按工具链契约声明。
-- `VCPKG_CACHE_VERSION`、`SALTS_BASE_VERSION` 由加载后的父环境或本地 `.env` 选择精确发布版本（不带 `v`）；同步维护 `.env.example` 和同名 CI variables。Slate 读取项目根目录的 `.env`，父环境优先。
-- 升级时只读取、更新相关非密钥字段，保留凭据和其他机器设置，不输出完整 `.env`，不提交 `.env`。基础设施 checkout 必须对应所选发布；已有脏 checkout 保留原状，不用 reset/覆盖方式升级。
-- vcpkg-cache 使用共享 `resolve-release` 将平台发布描述解析成构建目录内的 URL/SHA-256 锁，再以 `locked` 恢复；SDK 根取自返回的 `root`/回执。SaltsBase 使用所选公开发布清单核对版本、平台、生产者 CI、大小和摘要，然后恢复原始 SDK。入口见 [README](README.md#upstream-dependency-versions)，不复制下载框架或用旧 SDK 兜底。
+- `SALTS_BASE_VERSION` 由加载后的父环境或本地 `.env` 选择精确发布版本（不带 `v`）。同步维护 `.env.example` 和同名 CI variables。Slate 读取项目根目录的 `.env`，父环境优先。
+- 升级时只读取、更新相关非密钥字段，保留凭据和其他机器设置，不输出完整 `.env`，不提交 `.env`。依赖基础设施使用 vcpkg-cache 当前默认分支。已有脏 checkout 保留原状，不用 reset 或覆盖方式升级。
+- CI 准备阶段共享本轮 vcpkg-cache 默认分支快照，矩阵按各自 triplet 安装对应 ports，并在发布元数据记录实际来源。SaltsBase 使用所选公开发布清单核对版本、平台、生产者 CI、大小和摘要，然后恢复原始 SDK。入口见 [README](README.md#upstream-dependency-versions)。
 - 同步更新 `.env` 的 `VCPKG_CACHE_REPOSITORY_ROOT`、`VCPKG_INSTALLED_DIR`、`SALTS_BASE_ROOT` 及相应版本变量，使它们属于同一轮匹配编译器/triplet 的恢复结果。使用版本独立的安装目录，不覆盖旧 SDK；缺少发布资产、变量或摘要不符即失败。
 - SDK、编译器或 triplet 变更后，使用匹配的平台、编译器和 preset 运行完整 Slate 构建与正式测试。Android 的 ELF 对齐检查属于构建和安装验收。
 

@@ -1,3 +1,8 @@
+# TLS 1.3 session ticket compatibility
+
+- Authenticated OpenSSL and FreeSWITCH peers can send a valid NewSessionTicket that exceeds GmSSL's local 512-byte session buffer. The GmSSL port preserves the established connection and discards the oversized ticket. Its capacity contract covers the boundary.
+- The SDK prepare job takes the current vcpkg-cache default branch into one build snapshot. The native matrix shares that snapshot, and the SDK manifest records the actual source for verification.
+
 # Linked Slate SDKs
 
 - The Linux source build of the WebSocket UTF-8 and KCP fault tests and
