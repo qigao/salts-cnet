@@ -307,13 +307,24 @@ jobs:
           $toolchain = Join-Path $env:ANDROID_NDK_HOME 'toolchains/llvm/prebuilt/linux-x86_64'
           "ANDROID_NDK_TOOLCHAIN_DIR=$toolchain" >> $env:GITHUB_ENV
 
-      - name: Install native ports from the selected infrastructure sources
+      - name: Set up the native port toolchain
         uses: ./build/ci-infrastructure/vcpkg-cache/.github/actions/setup-vcpkg-curl-cache
         with:
           triplet: ${{ matrix.triplet }}
           host-triplet: ${{ startsWith(matrix.platform, 'android-') && 'x64-linux' || matrix.triplet }}
           restore-packages: 'false'
-          install: 'true'
+
+      - name: Install native ports from the selected infrastructure sources
+        shell: pwsh
+        env:
+          VCPKG_TARGET_TRIPLET: ${{ matrix.triplet }}
+          HOST_TRIPLET: ${{ startsWith(matrix.platform, 'android-') && 'x64-linux' || matrix.triplet }}
+        run: |
+          $install = [IO.Path]::GetFullPath('build/vcpkg-installed')
+          $env:VCPKG_INSTALLED_DIR = $install
+          & slate exec vcpkg-sync -- "--host-triplet=$env:HOST_TRIPLET"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VCPKG_INSTALLED_DIR=$($install.Replace('\', '/'))" >> $env:GITHUB_ENV
 
       - name: Build and test the full native graph
         if: matrix.tests != null
