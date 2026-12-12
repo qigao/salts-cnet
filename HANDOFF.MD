@@ -1,3 +1,12 @@
+# TLS version negotiation in 0.1.31
+
+The SDK uses GmSSL 3.2.0#47 from qigao/vcpkg-cache (52688a3).
+TLS 1.3 servers ignore unrecognized ClientHello version offers, including
+Chrome GREASE values, while enforcing the configured protocol range.
+When a range client negotiates TLS 1.2, it consumes buffered certificate
+data before waiting for another read event. The GmSSL version-range and
+client dispatch contracts exercise both cases.
+
 # TLS 1.3 session ticket compatibility
 
 - Authenticated OpenSSL and FreeSWITCH peers can send a valid NewSessionTicket that exceeds GmSSL's local 512-byte session buffer. The GmSSL port preserves the established connection and discards the oversized ticket. Its capacity contract covers the boundary.
