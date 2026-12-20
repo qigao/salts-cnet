@@ -29,6 +29,7 @@ struct salts_crypto_digest_ctx {
   int active;
 };
 struct salts_crypto_hmac_ctx {
+  HMAC_CTX initial;
   HMAC_CTX native;
   uint64_t total;
   size_t digest_size;
@@ -71,8 +72,18 @@ int salts_crypto_hmac_create(salts_crypto_hash hash, const void *key, size_t key
   if (hmac_init(&ctx->native, md, key, key_size) != 1) {
     salts_crypto_hmac_destroy(ctx); return SALTS_CRYPTO_ECRYPTO;
   }
+  ctx->initial = ctx->native;
   ctx->digest_size = md->digest_size; ctx->active = 1;
   *output = ctx;
+  return SALTS_CRYPTO_OK;
+}
+
+int salts_crypto_hmac_reset(salts_crypto_hmac_ctx *ctx) {
+  if (!ctx) return SALTS_CRYPTO_EINVAL;
+  if (!ctx->digest_size) return SALTS_CRYPTO_ESTATE;
+  ctx->native = ctx->initial;
+  ctx->total = 0;
+  ctx->active = 1;
   return SALTS_CRYPTO_OK;
 }
 
@@ -97,6 +108,8 @@ int salts_crypto_hmac_update(salts_crypto_hmac_ctx *ctx, const void *data, size_
       salts_crypto_overlap(data, size, ctx, sizeof(*ctx)))
     return SALTS_CRYPTO_EINVAL;
   if (size && hmac_update(&ctx->native, data, size) != 1) {
+    ctx->digest_size = 0;
+    salts_crypto_clear(&ctx->initial, sizeof(ctx->initial));
     salts_crypto_clear(&ctx->native, sizeof(ctx->native)); ctx->active = 0;
     return SALTS_CRYPTO_ECRYPTO;
   }
@@ -137,7 +150,11 @@ int salts_crypto_hmac_final(salts_crypto_hmac_ctx *ctx, uint8_t *output,
   ret = hmac_finish(&ctx->native, result, &n);
   salts_crypto_clear(&ctx->native, sizeof(ctx->native)); ctx->active = 0;
   if (ret == 1 && n == ctx->digest_size) { memcpy(output, result, n); *output_size = n; }
-  else ret = -1;
+  else {
+    ctx->digest_size = 0;
+    salts_crypto_clear(&ctx->initial, sizeof(ctx->initial));
+    ret = -1;
+  }
   salts_crypto_clear(result, sizeof(result));
   return ret == 1 ? SALTS_CRYPTO_OK : SALTS_CRYPTO_ECRYPTO;
 }

@@ -60,6 +60,12 @@ void salts_crypto_digest_destroy(salts_crypto_digest_ctx *ctx);
 SALTS_CRYPTO_EXPORT
 int salts_crypto_hmac_create(salts_crypto_hash hash, const void *key, size_t key_size,
     salts_crypto_hmac_ctx **output);
+/** Discard the current message and begin another with the same key, including
+ * after final. The keyed initial state lives until destroy. Exclusive access.
+ * Returns OK, EINVAL for NULL, or ESTATE after provider failure.
+ * Example: salts_crypto_hmac_reset(ctx) before updating the next packet. */
+SALTS_CRYPTO_EXPORT
+int salts_crypto_hmac_reset(salts_crypto_hmac_ctx *ctx);
 SALTS_CRYPTO_EXPORT
 int salts_crypto_hmac_update(salts_crypto_hmac_ctx *ctx, const void *data, size_t size);
 SALTS_CRYPTO_EXPORT
@@ -125,6 +131,29 @@ SALTS_CRYPTO_EXPORT
 int salts_crypto_aes_crypt(salts_crypto_aes_mode mode, int decrypt,
     const uint8_t *key, size_t key_size, const uint8_t iv[16],
     const uint8_t *input, size_t size, uint8_t *output, size_t capacity);
+
+typedef struct salts_crypto_aes_ctr_ctx salts_crypto_aes_ctr_ctx;
+/** Exclusive, unauthenticated CTR stream. Create copies a 16/24/32-byte key
+ * and 16-byte initial counter. Pass a disjoint output slot. On failure it
+ * remains NULL (EINVAL, ENOMEM or ECRYPTO). Reset copies a new counter and
+ * discards unused bytes. The caller owns authentication and counter uniqueness.
+ * Update borrows identical or disjoint spans for the call, both disjoint from
+ * the handle. NULL spans require size zero. Success writes size bytes and
+ * advances by size bytes. Invalid arguments, short capacity or a request past
+ * the final all-ones block return EINVAL without changing state or output.
+ * Destroy wipes and releases the handle, accepting NULL.
+ * Example: create(key,16,iv,&ctx), update(ctx,p,n,p,n), reset(ctx,next_iv),
+ * update(ctx,q,m,q,m), destroy(ctx). Check each result before continuing. */
+SALTS_CRYPTO_EXPORT
+int salts_crypto_aes_ctr_create(const uint8_t *key, size_t key_size,
+    const uint8_t iv[16], salts_crypto_aes_ctr_ctx **output);
+SALTS_CRYPTO_EXPORT
+int salts_crypto_aes_ctr_reset(salts_crypto_aes_ctr_ctx *ctx, const uint8_t iv[16]);
+SALTS_CRYPTO_EXPORT
+int salts_crypto_aes_ctr_update(salts_crypto_aes_ctr_ctx *ctx,
+    const uint8_t *input, size_t size, uint8_t *output, size_t capacity);
+SALTS_CRYPTO_EXPORT
+void salts_crypto_aes_ctr_destroy(salts_crypto_aes_ctr_ctx *ctx);
 
 /**
  * RFC 3394 AES Key Wrap using a 16/24/32-byte key-encryption key.

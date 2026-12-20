@@ -38,7 +38,9 @@ changing headers alone is insufficient.
   Invalid arguments do not consume active state. Destroy releases and wipes
   all native storage, including after failure. Input spans are borrowed only
   for each call; final output is caller-owned and disjoint from the handle and
-  output-length pointer. No reset, clone or hidden buffering is provided.
+  output-length pointer. HMAC retains the initial keyed state until destroy.
+  Explicit HMAC reset discards an unfinished or finalized message and reuses
+  that key. A provider error requires destruction.
 - HKDF uses the selected SHA hash with separate extract/expand operations.
   Expand rejects more than `255 * HashLen` bytes before touching output.
   It does not replace password hashing. See [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869.html).
@@ -47,6 +49,14 @@ changing headers alone is insufficient.
   disjoint input/output spans. They provide confidentiality only: the protocol
   owns authentication, IV/nonce uniqueness and padding. CTR rejects counter
   exhaustion before producing output. AES-GCM remains the authenticated API.
+- For split packets, one caller owns each opaque CTR handle, including reset
+  and destruction. Creation copies the key schedule and counter. Each update
+  borrows its spans synchronously, writes exactly the input length and retains
+  at most 15 unused bytes from one block. Invalid spans, capacity or counter
+  exhaustion reject the entire update without consuming bytes. Reset with a
+  fresh IV discards any remainder. Destroy wipes the handle. No queue, worker
+  thread or drain is involved. The packet owner supplies distinct counters
+  and authentication. These streaming additions require a rebuilt SDK.
 - Key handles remain immutable and copied on import. Concurrent reads require
   the caller to keep the handle alive; destruction is exclusive and wipes all
   private material. DER/PEM exports write caller-owned buffers, support an

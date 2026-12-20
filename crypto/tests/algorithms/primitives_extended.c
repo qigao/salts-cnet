@@ -14,8 +14,80 @@ static void decode_hex(uint8_t *out, size_t size, const char *hex) {
 spec("Crypto streaming, HKDF and AES modes") {
   static salts_crypto_digest_ctx *digest;
   static salts_crypto_hmac_ctx *mac;
-  before_each() { digest = NULL; mac = NULL; }
-  after_each() { salts_crypto_digest_destroy(digest); salts_crypto_hmac_destroy(mac); }
+  static salts_crypto_aes_ctr_ctx *ctr;
+  before_each() { digest = NULL; mac = NULL; ctr = NULL; }
+  after_each() {
+    salts_crypto_digest_destroy(digest);
+    salts_crypto_hmac_destroy(mac);
+    salts_crypto_aes_ctr_destroy(ctr);
+  }
+
+  it("restarts keyed HMAC after partial input and after finalization") {
+    uint8_t key[20] = {7}, expected[20], actual[20];
+    size_t n;
+    check_equal(salts_crypto_hmac_reset(NULL), SALTS_CRYPTO_EINVAL);
+    check_equal(salts_crypto_hmac(SALTS_CRYPTO_SHA1, key, sizeof(key), "abc", 3,
+        expected, sizeof(expected), &n), SALTS_CRYPTO_OK);
+    check_equal(salts_crypto_hmac_create(SALTS_CRYPTO_SHA1, key, sizeof(key), &mac), SALTS_CRYPTO_OK);
+    memset(key, 0, sizeof(key));
+    check_equal(salts_crypto_hmac_update(mac, "discard", 7), SALTS_CRYPTO_OK);
+    for (int i = 0; i < 2; ++i) {
+      check_equal(salts_crypto_hmac_reset(mac), SALTS_CRYPTO_OK);
+      check_equal(salts_crypto_hmac_update(mac, "a", 1), SALTS_CRYPTO_OK);
+      check_equal(salts_crypto_hmac_update(mac, "bc", 2), SALTS_CRYPTO_OK);
+      check_equal(salts_crypto_hmac_final(mac, actual, sizeof(actual), &n), SALTS_CRYPTO_OK);
+      check_equal(n, sizeof(actual));
+      check_equal(actual, expected, sizeof(actual));
+      check_equal(salts_crypto_hmac_update(mac, "a", 1), SALTS_CRYPTO_ESTATE);
+    }
+  }
+
+  it("streams every CTR key length across arbitrary splits and drops the tail on reset") {
+    uint8_t key[32], iv[16] = {1}, plain[65] = {3}, expected[65], data[65];
+    check_equal(salts_crypto_aes_ctr_create(key, 15, iv, &ctr), SALTS_CRYPTO_EINVAL);
+    check_null(ctr);
+    for (size_t k = 16; k <= sizeof(key); k += 8) {
+      memset(key, 7, sizeof(key));
+      check_equal(salts_crypto_aes_crypt(SALTS_CRYPTO_AES_CTR, 0, key, k, iv,
+          plain, sizeof(plain), expected, sizeof(expected)), SALTS_CRYPTO_OK);
+      check_equal(salts_crypto_aes_ctr_create(key, k, iv, &ctr), SALTS_CRYPTO_OK);
+      memset(key, 0, sizeof(key));
+      for (size_t n = 0; n <= sizeof(data); ++n) {
+        check_equal(salts_crypto_aes_ctr_reset(ctr, iv), SALTS_CRYPTO_OK);
+        memcpy(data, plain, sizeof(data));
+        check_equal(salts_crypto_aes_ctr_update(ctr, data, n, data, n), SALTS_CRYPTO_OK);
+        check_equal(salts_crypto_aes_ctr_update(ctr, NULL, 0, NULL, 0), SALTS_CRYPTO_OK);
+        check_equal(salts_crypto_aes_ctr_update(ctr, plain+n, sizeof(data)-n,
+            data+n, sizeof(data)-n), SALTS_CRYPTO_OK);
+        check_equal(data, expected, sizeof(data));
+      }
+      salts_crypto_aes_ctr_destroy(ctr);
+      ctr = NULL;
+    }
+  }
+
+  it("rejects invalid CTR updates atomically and consumes the last block exactly once") {
+    uint8_t iv[16], key[16] = {1}, data[33] = {0}, expected[32];
+    memset(iv, 0xff, sizeof(iv));
+    iv[15] = 0xfe;
+    check_equal(salts_crypto_aes_crypt(SALTS_CRYPTO_AES_CTR, 0, key, 16, iv,
+        data, sizeof(expected), expected, sizeof(expected)), SALTS_CRYPTO_OK);
+    check_equal(salts_crypto_aes_ctr_create(key, 16, iv, &ctr), SALTS_CRYPTO_OK);
+    memset(iv, 0, sizeof(iv));
+    check_equal(salts_crypto_aes_ctr_update(ctr, data, 1, data, 1), SALTS_CRYPTO_OK);
+    check_equal(salts_crypto_aes_ctr_reset(ctr, NULL), SALTS_CRYPTO_EINVAL);
+    check_equal(salts_crypto_aes_ctr_update(ctr, data+1, 32, data+1, 32), SALTS_CRYPTO_EINVAL);
+    check_equal(salts_crypto_aes_ctr_update(ctr, data+1, 2, data+2, 2), SALTS_CRYPTO_EINVAL);
+    check_equal(salts_crypto_aes_ctr_update(ctr, data+1, 16, data+1, 15), SALTS_CRYPTO_EINVAL);
+    check_equal(data[1], 0);
+    check_equal(salts_crypto_aes_ctr_update(ctr, data+1, 16, data+1, 16), SALTS_CRYPTO_OK);
+    check_equal(salts_crypto_aes_ctr_update(ctr, data+17, 16, data+17, 16), SALTS_CRYPTO_EINVAL);
+    check_equal(salts_crypto_aes_ctr_update(ctr, data+17, 15, data+17, 15), SALTS_CRYPTO_OK);
+    check_equal(data, expected, sizeof(expected));
+    check_equal(salts_crypto_aes_ctr_update(ctr, data, 1, data, 1), SALTS_CRYPTO_EINVAL);
+    check_equal(salts_crypto_aes_ctr_reset(ctr, iv), SALTS_CRYPTO_OK);
+    check_equal(salts_crypto_aes_ctr_update(ctr, data, 1, data, 1), SALTS_CRYPTO_OK);
+  }
 
   it("streams every hash and HMAC across empty and split updates, copying the key") {
     uint8_t out[64], expected[64], key[131]; size_t n, en;
