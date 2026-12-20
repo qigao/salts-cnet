@@ -11,7 +11,7 @@
     },
     "vcpkg-sync": {
       "description": "Install native ports from the shared vcpkg-cache checkout",
-      "program": "vcpkg",
+      "program": "${envPath:VCPKG_ROOT}/vcpkg${host:exe}",
       "args": [
         "install", "--x-manifest-root=$root", "--x-install-root=${envPath:VCPKG_INSTALLED_DIR}",
         "--triplet=${env:VCPKG_TARGET_TRIPLET}",

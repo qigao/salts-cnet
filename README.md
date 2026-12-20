@@ -21,6 +21,11 @@ RSA-PSS salt/OAEP label controls, DER/PEM key export and bounded encrypted
 PKCS8 import/export. See the [Crypto API contracts](crypto/README.md#general-primitives-and-key-lifecycle).
 The `salts_crypto` target keeps backend targets and types private.
 
+SaltsCNet 0.1.32 adds reusable AES-CTR streams and keyed HMAC reset for
+packet processing. Use the matching headers and shared library together.
+See [the streaming API](crypto/include/crypto/symmetric.h) for buffer ownership,
+counter limits and reset semantics.
+
 KCP transmission exhaustion is observable through `cnet_kcp_terminal_status` and
 `cnet_secure_kcp_terminal_status`. The additive `set_dead_link` entry points
 configure a positive transmission limit before admission/start; packet endpoints
@@ -59,13 +64,18 @@ belong to SaltsBase NativeIO. CNet owns connection and protocol policy.
 
 The default SaltsBase SDK is `0.1.17`. Copy the settings from
 [.env.example](.env.example) to your local `.env`. Point
-`VCPKG_CACHE_REPOSITORY_ROOT` at the current checkout of the vcpkg-cache default branch.
+`VCPKG_CACHE_REPOSITORY_ROOT` at a clean checkout of
+[vcpkg-cache master](https://github.com/qigao/vcpkg-cache/tree/master).
 Choose `SALTS_BASE_PLATFORM` from the
 [SaltsBase release](https://github.com/qigao/salts-base/releases/tag/v0.1.17)
 and `VCPKG_TARGET_TRIPLET` from [Platforms.json](slates/Platforms.json).
 Both SDKs must match the build's OS, architecture, and compiler ABI.
 
-Put vcpkg on PATH and set `VCPKG_INSTALLED_DIR` to the desired install prefix.
+Set `VCPKG_ROOT` to the Microsoft vcpkg directory prepared with the checkout's
+`vcpkg-scripts-revision.txt` and `vcpkg-tool-version.txt`. The sync command
+uses this executable directly. Set `VCPKG_INSTALLED_DIR` to a fresh install
+prefix for the selected triplet. A local `VCPKG_BINARY_SOURCES` files cache can
+reuse matching ABI packages. Missing packages build from source.
 Set up the target compiler and triplet, and authenticate GitHub CLI for the
 SaltsBase release query. Run from the project root.
 
@@ -79,7 +89,7 @@ tool requires PowerShell 7 and Python. It checks the producer's CI result,
 size, and SHA-256 before unpacking to a new version-specific directory.
 For an SDK already installed by this tool, keep its reported path.
 The [CI prepare job](.github/workflows/ci.yml) checks out the current
-vcpkg-cache default branch once, and shares that source snapshot with every
+vcpkg-cache `master` branch once and shares that source snapshot with every
 matrix job. Each job installs the ports for its target and records the
 vcpkg-cache source commit in its SDK manifest. Manual CI inputs can select
 a compatible SaltsBase release.

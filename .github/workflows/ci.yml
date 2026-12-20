@@ -71,6 +71,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: qigao/vcpkg-cache
+          ref: master
           path: build/ci-infrastructure/vcpkg-cache
           persist-credentials: false
       - uses: actions/setup-python@v5

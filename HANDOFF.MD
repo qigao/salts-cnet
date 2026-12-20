@@ -1,3 +1,16 @@
+# Packet processing in 0.1.32
+
+The 0.1.31 release predates the reusable AES-CTR stream and HMAC reset
+interfaces. A local build of the feature branch once reported the same
+version as the release. Use the 0.1.32 SDK as a unit and rebuild dependent
+SDKs that record the SaltsCNet archive digest. The existing
+`crypto_primitives_test` covers split updates, reset and exhaustion.
+
+The shared setup exports `VCPKG_ROOT` and leaves the host's PATH intact.
+`slate exec vcpkg-sync` now uses that tool directly. CI snapshots
+`qigao/vcpkg-cache` master once for the matrix and records the resolved
+commit in the SDK manifest. No per-triplet Release lock is needed.
+
 # TLS version negotiation in 0.1.31
 
 The SDK uses GmSSL 3.2.0#47 from qigao/vcpkg-cache (52688a3).
